@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_SOURCES, DEFAULT_STAGES } from "@/lib/constants";
 import { buildDemoData } from "@/lib/demo-data";
 import { prospectSchema, type ProspectInput } from "@/lib/validation";
+import { DEFAULT_AGENT_SETTINGS, type AgentSettings, type Company } from "@/lib/agent/types";
 import type { Interaction, InteractionType, Prospect, Settings, Stage } from "@/types/database";
 
 /**
@@ -327,6 +328,86 @@ export function saveGoals(goals: { deals: number; revenue: number }): Result {
     settings: { ...d.settings, monthly_goal_deals: deals, monthly_goal_revenue: revenue, updated_at: nowISO() },
   }));
   return { ok: true, value: undefined };
+}
+
+// ---------------------------------------------------------------------------
+// Actions : agent de prospection
+// ---------------------------------------------------------------------------
+
+export function agentSettings(settings: Settings): AgentSettings {
+  return { ...DEFAULT_AGENT_SETTINGS, ...settings.agent };
+}
+
+export function saveAgentSettings(patch: Partial<AgentSettings>): Result {
+  update((d) => ({
+    ...d,
+    settings: { ...d.settings, agent: { ...agentSettings(d.settings), ...patch }, updated_at: nowISO() },
+  }));
+  return { ok: true, value: undefined };
+}
+
+export const AGENT_SOURCE = "Agent IA";
+
+/** Ajoute au pipeline (étape « Nouveau ») les entreprises choisies, sans doublon (SIREN ou nom + ville). */
+export function addCompaniesAsProspects(companies: Company[]): Result<{ count: number; duplicates: number }> {
+  let count = 0;
+  let duplicates = 0;
+  update((d) => {
+    const key = (name: string, city: string | null) => `${name.trim().toLowerCase()}|${(city ?? "").trim().toLowerCase()}`;
+    const sirens = new Set(d.prospects.map((p) => p.siren).filter(Boolean));
+    const names = new Set(d.prospects.map((p) => key(p.company, p.city)));
+    const now = nowISO();
+    const firstStage = d.settings.stages.find((s) => s.type === "open")?.key ?? d.settings.stages[0].key;
+    const created: Prospect[] = [];
+    for (const c of companies) {
+      if (sirens.has(c.siren) || names.has(key(c.name, c.city))) {
+        duplicates++;
+        continue;
+      }
+      const notes = [
+        c.score != null ? `Score IA : ${c.score}/100 — ${c.reason ?? ""}` : null,
+        c.idea ? `Idée d'automatisation : ${c.idea}` : null,
+        c.hook ? `Accroche : ${c.hook}` : null,
+        c.summary ? `Activité : ${c.summary}` : null,
+        [c.headcount, c.revenue ? `CA ${c.revenue_year} : ${Math.round(c.revenue / 1000)} k€` : null, `SIREN ${c.siren}`]
+          .filter(Boolean)
+          .join(" · "),
+        c.address,
+      ].filter(Boolean);
+      created.push({
+        id: crypto.randomUUID(),
+        user_id: "local",
+        company: c.name,
+        contact_name: c.leader?.name ?? null,
+        job_title: c.leader?.role ?? null,
+        email: c.email ?? null,
+        phone: c.phone ?? null,
+        linkedin_url: c.linkedin_url ?? null,
+        website: c.website ?? null,
+        city: c.city,
+        sector: c.activity,
+        source: AGENT_SOURCE,
+        stage: firstStage,
+        estimated_amount: 0,
+        priority: c.score == null ? "moyenne" : c.score >= 75 ? "haute" : c.score >= 45 ? "moyenne" : "basse",
+        next_follow_up: null,
+        next_call_at: null,
+        needs: notes.join("\n"),
+        lost_reason: null,
+        signed_at: null,
+        is_demo: false,
+        siren: c.siren,
+        created_at: now,
+        updated_at: now,
+      });
+      sirens.add(c.siren);
+      names.add(key(c.name, c.city));
+      count++;
+    }
+    const sources = d.settings.sources.includes(AGENT_SOURCE) ? d.settings.sources : [...d.settings.sources, AGENT_SOURCE];
+    return { ...d, prospects: [...created, ...d.prospects], settings: { ...d.settings, sources } };
+  });
+  return { ok: true, value: { count, duplicates } };
 }
 
 export function loadDemoData(): Result<number> {

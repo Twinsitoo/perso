@@ -1,3 +1,5 @@
+import type { AgentSettings } from "@/lib/agent/types";
+
 export type StageType = "open" | "won" | "lost";
 
 export type Stage = {
@@ -33,6 +35,8 @@ export type Prospect = {
   lost_reason: string | null;
   signed_at: string | null;
   is_demo: boolean;
+  /** SIREN si le prospect vient de l'agent de prospection (évite les doublons). */
+  siren?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -53,5 +57,7 @@ export type Settings = {
   sources: string[];
   monthly_goal_deals: number;
   monthly_goal_revenue: number;
+  /** Réglages de l'agent de prospection IA (absent sur les anciennes données). */
+  agent?: AgentSettings;
   updated_at: string;
 };

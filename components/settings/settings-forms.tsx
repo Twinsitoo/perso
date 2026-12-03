@@ -27,6 +27,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { DEFAULT_OFFER } from "@/lib/agent/types";
 import { NativeSelect } from "@/components/ui/native-select";
 import { DEFAULT_SOURCES, DEFAULT_STAGES, STAGE_COLORS, stageColor } from "@/lib/constants";
 import {
@@ -35,6 +37,8 @@ import {
   loadDemoData,
   resetAll,
   restoreBackup,
+  agentSettings,
+  saveAgentSettings,
   saveGoals,
   saveSources,
   saveStages,
@@ -289,6 +293,67 @@ export function GoalsForm({ settings }: { settings: Settings }) {
               <Label htmlFor="goal-revenue">CA signé par mois (€ HT)</Label>
               <Input id="goal-revenue" inputMode="decimal" value={revenue} onChange={(e) => setRevenue(e.target.value)} />
             </div>
+          </div>
+          <div className="flex justify-end">
+            <Button type="submit" disabled={pending}>
+              {pending && <Loader2 className="animate-spin" />}
+              Enregistrer
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function AgentSettingsCard({ settings }: { settings: Settings }) {
+  const initial = agentSettings(settings);
+  const [departement, setDepartement] = useState(initial.departement);
+  const [postalCode, setPostalCode] = useState(initial.postal_code);
+  const [offer, setOffer] = useState(initial.offer);
+  const [code, setCode] = useState(initial.access_code);
+  const { pending, run } = useAction();
+  return (
+    <Card id="agent" className="scroll-mt-6">
+      <CardHeader>
+        <CardTitle>Agent de prospection</CardTitle>
+        <CardDescription>Zone par défaut de la recherche d&apos;entreprises et contexte donné à l&apos;IA.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            run(() => {
+              const dep = departement.trim().toUpperCase();
+              const cp = postalCode.trim();
+              if (dep && !/^(d{2}|2A|2B|97d)$/.test(dep)) return { ok: false, error: "Département invalide (ex. 69, 2A, 974)." };
+              if (cp && !/^d{5}$/.test(cp)) return { ok: false, error: "Code postal invalide (5 chiffres)." };
+              return saveAgentSettings({ departement: dep, postal_code: cp, offer: offer.trim() || DEFAULT_OFFER, access_code: code.trim() });
+            }, "Réglages de l'agent enregistrés");
+          }}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="agent-dep">Département</Label>
+              <Input id="agent-dep" placeholder="ex. 69" maxLength={3} value={departement} onChange={(e) => setDepartement(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="agent-cp">Code postal (facultatif)</Label>
+              <Input id="agent-cp" placeholder="ex. 69003" inputMode="numeric" maxLength={5} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-offer">Ce que tu vends</Label>
+            <Textarea id="agent-offer" rows={4} value={offer} onChange={(e) => setOffer(e.target.value)} />
+            <p className="text-xs text-muted-foreground">L&apos;IA s&apos;en sert pour noter les entreprises et personnaliser les accroches.</p>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-code">Code d&apos;accès IA</Label>
+            <Input id="agent-code" type="password" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+            <p className="text-xs text-muted-foreground">
+              Le même que la variable AGENT_ACCESS_CODE sur Vercel. Il empêche les visiteurs de l&apos;app publique d&apos;utiliser ta clé IA.
+            </p>
           </div>
           <div className="flex justify-end">
             <Button type="submit" disabled={pending}>

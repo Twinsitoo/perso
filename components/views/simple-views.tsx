@@ -1,15 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Sparkles } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/page-header";
 import { WithData } from "@/components/layout/app-shell";
 import { AgendaView } from "@/components/agenda/agenda-view";
+import { AgentView } from "@/components/agent/agent-view";
 import { KanbanBoard } from "@/components/pipeline/kanban-board";
 import { ProspectForm } from "@/components/prospects/prospect-form";
 import { ProspectsTable } from "@/components/prospects/prospects-table";
-import { DemoDataCard, BackupCard, GoalsForm, SourcesEditor, StagesEditor } from "@/components/settings/settings-forms";
+import { AgentSettingsCard, DemoDataCard, BackupCard, GoalsForm, SourcesEditor, StagesEditor } from "@/components/settings/settings-forms";
 import { formatEUR } from "@/lib/format";
 
 export function PipelineView() {
@@ -49,7 +50,16 @@ export function ProspectsView() {
     <WithData>
       {({ settings, prospects }) => (
         <div className="space-y-6">
-          <PageHeader title="Prospects" description="Tous tes prospects, filtrables et exportables." />
+          <PageHeader
+            title="Prospects"
+            description="Tous tes prospects, filtrables et exportables."
+            actions={
+              <Link href="/recherche" className={buttonVariants({ variant: "outline" })}>
+                <Sparkles />
+                Trouver des entreprises
+              </Link>
+            }
+          />
           <ProspectsTable prospects={prospects} settings={settings} />
         </div>
       )}
@@ -130,6 +140,7 @@ export function SettingsView() {
               </div>
               <div className="space-y-6">
                 <GoalsForm key={`goals-${version}`} settings={settings} />
+                <AgentSettingsCard key={`agent-${version}`} settings={settings} />
                 <SourcesEditor key={`sources-${version}`} initial={settings.sources} />
                 <DemoDataCard demoCount={demoCount} />
               </div>
@@ -139,4 +150,8 @@ export function SettingsView() {
       }}
     </WithData>
   );
+}
+
+export function AgentPageView() {
+  return <WithData>{({ settings, prospects }) => <AgentView settings={settings} prospects={prospects} />}</WithData>;
 }
