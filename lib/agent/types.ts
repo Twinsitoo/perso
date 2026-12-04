@@ -50,6 +50,10 @@ export type AgentSettings = {
   signature: string;
   /** Nombre de nouveaux prospects que le chef vise chaque jour. */
   daily_leads: number;
+  /** Pilote automatique : les agents travaillent seuls tant que l'app est ouverte. */
+  autopilot: boolean;
+  /** Agents mis en pause individuellement. */
+  autopilot_paused: AgentKey[];
 };
 
 export const DEFAULT_OFFER =
@@ -65,6 +69,8 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   sender_name: "",
   signature: "",
   daily_leads: 10,
+  autopilot: true,
+  autopilot_paused: [],
 };
 
 // ---------------------------------------------------------------------------

@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 
-export type NavCounts = { overdue: number; drafts: number; calls: number };
+export type NavCounts = { overdue: number; drafts: number; calls: number; working: number };
 
 type Item = { href: string; label: string; icon: React.ElementType; badge?: keyof NavCounts };
 
@@ -16,7 +16,7 @@ export const NAV_GROUPS: { title: string; items: Item[] }[] = [
     title: "Pilotage",
     items: [
       { href: "/", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/agents", label: "Agents", icon: Bot },
+      { href: "/agents", label: "Agents", icon: Bot, badge: "working" },
     ],
   },
   {
@@ -40,6 +40,7 @@ const BADGE_STYLE: Record<keyof NavCounts, { cls: string; title: string }> = {
   overdue: { cls: "bg-red-500 text-white", title: "Relances en retard" },
   drafts: { cls: "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200", title: "Brouillons à valider" },
   calls: { cls: "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-200", title: "Appels à passer" },
+  working: { cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200", title: "Agents au travail" },
 };
 
 function NavItem({ item, active, count, onNavigate }: { item: Item; active: boolean; count: number; onNavigate?: () => void }) {
@@ -57,7 +58,13 @@ function NavItem({ item, active, count, onNavigate }: { item: Item; active: bool
     >
       <Icon className={cn("size-[17px] transition-transform group-hover:scale-110", !active && "text-sidebar-foreground/50 group-hover:text-primary")} strokeWidth={2} />
       {item.label}
-      {item.badge && count > 0 && (
+      {item.badge === "working" && count > 0 && (
+        <span className="relative ml-auto flex size-2.5" title="Agents au travail">
+          <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400" />
+          <span className="relative size-2.5 rounded-full bg-emerald-500" />
+        </span>
+      )}
+      {item.badge && item.badge !== "working" && count > 0 && (
         <span
           className={cn(
             "ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10px] font-bold tabular-nums",

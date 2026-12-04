@@ -614,6 +614,7 @@ export function clearDemoData(): Result {
       ...d,
       prospects: d.prospects.filter((p) => !p.is_demo),
       interactions: d.interactions.filter((i) => !demoIds.has(i.prospect_id)),
+      drafts: d.drafts.filter((x) => !demoIds.has(x.prospect_id)),
     };
   });
   return { ok: true, value: undefined, message: "Données de démo supprimées" };

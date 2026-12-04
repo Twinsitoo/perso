@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { todayYMD } from "@/lib/format";
-import { runAgendaAgent, useAppData, type AppData } from "@/lib/store";
+import { useAppData, type AppData } from "@/lib/store";
+import { AUTO_AGENTS, startAutopilot, useAutopilot } from "@/lib/agent/autopilot";
 import { callQueue } from "@/lib/agent/queues";
 import { MobileNav } from "./mobile-nav";
 import { Sidebar, type NavCounts } from "./sidebar";
@@ -11,14 +12,12 @@ import { Sidebar, type NavCounts } from "./sidebar";
 export function AppShell({ children }: { children: React.ReactNode }) {
   const data = useAppData();
   const loaded = data !== null;
-  const agendaDone = useRef(false);
-  // Chrono (agenda) : remet l'agenda à jour à chaque ouverture de l'app
+  // Pilote automatique : les agents démarrent seuls à l'ouverture de l'app
   useEffect(() => {
-    if (!loaded || agendaDone.current) return;
-    agendaDone.current = true;
-    runAgendaAgent();
+    if (loaded) startAutopilot();
   }, [loaded]);
-  const counts: NavCounts = { overdue: 0, drafts: 0, calls: 0 };
+  const auto = useAutopilot();
+  const counts: NavCounts = { overdue: 0, drafts: 0, calls: 0, working: AUTO_AGENTS.filter((k) => auto.workers[k].status === "working").length };
   if (data) {
     const today = todayYMD();
     const open = new Set(data.settings.stages.filter((s) => s.type === "open").map((s) => s.key));

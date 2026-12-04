@@ -66,7 +66,26 @@ Chaque agent a un nom. Ils sont déclarés dans `lib/agent/agents.ts` : pour en 
 
 Tous les agents IA utilisent Claude (modèle `claude-opus-5-5` par défaut, variable `ANTHROPIC_MODEL` pour changer). Chrono n'utilise pas d'IA : ses règles sont fixes (tableau ci-dessous).
 
-Page **Agents** → **Lancer ma journée** : Atlas établit le plan, puis Chrono met l'agenda à jour, Scout prospecte si la réserve est basse (ajoute les entreprises de score ≥ 55), Lynx cherche leurs coordonnées et Plume prépare les emails.
+### Pilote automatique (activé par défaut)
+
+Dès que l'app est ouverte, chaque agent a sa propre boucle et travaille seul dès qu'il a du travail, sans attendre les autres ni un clic :
+
+| Agent | Quand il se déclenche | Garde-fous |
+|---|---|---|
+| Atlas | Une fois par jour : briefing + tes tâches (appels, validation, relances) | Zone et clé IA requises |
+| Chrono | Au démarrage puis toutes les 5 min | Aucune IA, aucun coût |
+| Scout | Quand la réserve à contacter descend sous 2 × l'objectif quotidien | Objectif quotidien de prospects, 4 recherches / jour max |
+| Lynx | Dès qu'un nouveau prospect n'a pas de coordonnées (par lots de 4) | 40 fiches / jour, jamais deux fois la même |
+| Plume | Dès qu'un prospect n'est joignable que par email (par lots de 5) | 40 brouillons / jour, **aucun envoi sans toi** |
+
+Ils s'enchaînent naturellement : Scout ajoute → Lynx trouve les numéros → ceux avec téléphone arrivent dans ta liste d'appels, les autres chez Plume. Page **Agents** : interrupteur général, pause et « Lancer maintenant » par agent, journal d'activité en direct. Un seul onglet pilote à la fois.
+
+### Enchaîner vite
+
+- **Mode appel** (Prospects, ou la pastille « appels » du Dashboard) : un prospect à la fois en plein écran, numéro cliquable, accroche, résultat au clavier (1 à 5, → pour passer, Entrée pour valider une date). Le suivant s'affiche aussitôt.
+- **Validation express** (Emails) : un brouillon à la fois, modifiable ; Ctrl+Entrée = envoyer et suivant, Ctrl+→ = plus tard.
+
+Pilote coupé, le bouton **Lancer ma journée** fait tout passer en une fois (Atlas planifie puis exécute).
 
 Mises à jour automatiques de l'agenda :
 
@@ -78,7 +97,7 @@ Mises à jour automatiques de l'agenda :
 | Appel « À rappeler » / « RDV fixé » | Rappel ou RDV à la date choisie (RDV → étape « Call / Démo prévu ») |
 | Appel « Pas intéressé » | Prospect en « Perdu » |
 
-Rien ne part sans toi : chaque email est relu puis envoyé par un clic (avec confirmation). Les agents travaillent quand l'app est ouverte (bouton « Lancer ma journée ») : tes données étant stockées dans le navigateur, rien ne tourne quand l'app est fermée.
+Rien ne part sans toi : chaque email est relu puis envoyé par un clic (avec confirmation). Les agents travaillent quand l'app est ouverte : tes données étant stockées dans le navigateur, rien ne tourne quand l'app est fermée.
 
 ### Envoi depuis Gmail
 
@@ -123,6 +142,7 @@ lib/demo-data.ts              20 prospects de démo
 lib/stats.ts                  Calcul des KPI
 lib/csv.ts, lib/format.ts     Import/export CSV, formats fr-FR (heure de Paris)
 lib/validation.ts             Validation des formulaires
+lib/agent/autopilot.ts        Pilote automatique : une boucle indépendante par agent, limites journalières, journal
 lib/agent/agents.ts           Registre des agents (Atlas, Scout, Lynx, Plume, Chrono) : noms, rôles, couleurs
 lib/agent/                    Équipe d'agents : secteurs (codes NAF), appels Claude (chef, analyse, emails, recherche web),
                               envoi Gmail, files de travail, orchestration du plan du jour

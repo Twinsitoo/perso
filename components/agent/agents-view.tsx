@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
-import { ArrowRight, Bot, Check, Circle, Loader2, Play, RotateCcw, Sparkles, TriangleAlert, Zap } from "lucide-react";
+import { Activity, ArrowRight, Bot, Check, Circle, Loader2, Pause, Play, Power, RotateCcw, Sparkles, TriangleAlert, Zap } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/layout/page-header";
 import { AGENTS, CHIEF, YOU, agentProfile, type AgentProfile } from "@/lib/agent/agents";
 import { enrichProspects } from "@/lib/agent/client";
 import { callQueue, emailQueue, missingContacts } from "@/lib/agent/queues";
 import { makePlan, runPlan } from "@/lib/agent/team";
+import { AUTO_AGENTS, runNow, setAutopilot, togglePause, useAutopilot, type AutoAgent, type AutopilotSnapshot, type WorkerState } from "@/lib/agent/autopilot";
 import type { AgentKey, TeamTask } from "@/lib/agent/types";
 import { addDaysYMD, formatDate, todayYMD, toYMD } from "@/lib/format";
 import { AGENT_SOURCE, agentSettings, runAgendaAgent, updateTask, type AppData } from "@/lib/store";
@@ -60,7 +61,9 @@ function useReducedMotion() {
 type AgentState = "idle" | "working" | "done";
 type AgentStat = { value: number | string; label: string; state: AgentState; tasks: TeamTask[] };
 
-function computeStats(data: AppData) {
+const isAuto = (k: AgentKey): k is AutoAgent => (AUTO_AGENTS as string[]).includes(k);
+
+function computeStats(data: AppData, auto: AutopilotSnapshot) {
   const today = todayYMD();
   const weekAgo = addDaysYMD(today, -7);
   const weekEnd = addDaysYMD(today, 7);
@@ -87,6 +90,9 @@ function computeStats(data: AppData) {
     appels: build("appels", callQueue(data).length, "appels à passer"),
   };
   if (allTasks.some((t) => t.status === "running")) stats.chef.state = "working";
+  // Pilote automatique : l'état en direct de chaque agent prime
+  for (const k of AUTO_AGENTS) if (auto.workers[k].status === "working") stats[k].state = "working";
+  if (AUTO_AGENTS.some((k) => auto.workers[k].status === "working")) stats.chef.state = "working";
   return { stats, plan, toEmail: emailQueue(data).length };
 }
 
@@ -98,7 +104,10 @@ export function AgentsView({ data }: { data: AppData }) {
   const [busy, setBusy] = useState<"plan" | "run" | null>(null);
   const [selected, setSelected] = useState<AgentKey>("chef");
 
-  const { stats, plan } = computeStats(data);
+  const auto = useAutopilot();
+  const autopilotOn = settings.autopilot;
+  const { stats, plan } = computeStats(data, auto);
+  const working = AUTO_AGENTS.filter((k) => auto.workers[k].status === "working").length;
   const lastPlan = data.plan;
   const zoneMissing = !settings.departement && !settings.postal_code;
   const pendingAuto = !!plan && plan.tasks.some((t) => t.auto && t.status !== "done");
@@ -136,9 +145,21 @@ export function AgentsView({ data }: { data: AppData }) {
         icon={Bot}
         eyebrow="Ton équipe IA"
         title="Agents"
-        description="Atlas, l'agent mère, coordonne toute l'équipe. Clique sur un agent pour voir ce qu'il fait et le lancer."
+        description={
+          autopilotOn
+            ? "Pilote automatique : chaque agent travaille seul dès qu'il a du travail, tant que l'app est ouverte. Toi, tu appelles et tu valides."
+            : "Atlas, l'agent mère, coordonne toute l'équipe. Clique sur un agent pour voir ce qu'il fait et le lancer."
+        }
         actions={
           <>
+            <AutopilotSwitch on={autopilotOn} working={working} />
+            {autopilotOn ? (
+              <Button variant="brand" size="lg" disabled={!status?.ai || zoneMissing} onClick={() => runNow()}>
+                <Zap />
+                Tout relancer maintenant
+              </Button>
+            ) : (
+              <>
             {pendingAuto && !busy && (
               <Button variant="outline" onClick={resume}>
                 <RotateCcw />
@@ -149,6 +170,8 @@ export function AgentsView({ data }: { data: AppData }) {
               {busy ? <Loader2 className="animate-spin" /> : <Play />}
               {busy === "plan" ? "Atlas prépare le plan…" : busy === "run" ? "Les agents travaillent…" : plan ? "Relancer la journée" : "Lancer ma journée"}
             </Button>
+              </>
+            )}
           </>
         }
       />
@@ -172,7 +195,7 @@ export function AgentsView({ data }: { data: AppData }) {
       )}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Hub team={team} stats={stats} selected={selected} onSelect={setSelected} busy={busy !== null} />
+        <Hub team={team} stats={stats} selected={selected} onSelect={setSelected} busy={busy !== null || working > 0} autoLabel={autopilotOn ? (working ? `Pilote auto · ${working} au travail` : "Pilote auto · en veille") : null} />
         <AgentPanel
           key={profile.key}
           profile={profile}
@@ -181,10 +204,22 @@ export function AgentsView({ data }: { data: AppData }) {
           canLaunch={canLaunch}
           busy={busy}
           onLaunch={launch}
+          autopilotOn={autopilotOn}
+          worker={isAuto(profile.key) ? auto.workers[profile.key] : null}
+          paused={settings.autopilot_paused.includes(profile.key)}
         />
       </div>
 
-      <PlanCard plan={lastPlan} isToday={!!plan} />
+      {!auto.owner && auto.running && autopilotOn && (
+        <p className="rounded-2xl border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
+          Le pilote automatique tourne déjà dans un autre onglet de RonyIA : ici tu vois les résultats, les agents ne travaillent pas en double.
+        </p>
+      )}
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <PlanCard plan={lastPlan} isToday={!!plan} />
+        <ActivityFeed log={auto.log} />
+      </div>
     </div>
   );
 }
@@ -197,12 +232,14 @@ function Hub({
   selected,
   onSelect,
   busy,
+  autoLabel,
 }: {
   team: AgentProfile[];
   stats: Record<string, AgentStat>;
   selected: AgentKey;
   onSelect: (k: AgentKey) => void;
   busy: boolean;
+  autoLabel: string | null;
 }) {
   const reduced = useReducedMotion();
   const chiefStat = stats.chef;
@@ -222,7 +259,7 @@ function Hub({
             <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500" />
             <span className="relative size-1.5 rounded-full bg-emerald-500" />
           </span>
-          {busy ? "Équipe en action" : `${AGENTS.length + 1} agents prêts`}
+          {autoLabel ?? (busy ? "Équipe en action" : `${AGENTS.length + 1} agents prêts`)}
         </span>
       </div>
 
@@ -381,6 +418,9 @@ function AgentPanel({
   canLaunch,
   busy,
   onLaunch,
+  autopilotOn,
+  worker,
+  paused,
 }: {
   profile: AgentProfile;
   stat: AgentStat;
@@ -388,6 +428,9 @@ function AgentPanel({
   canLaunch: boolean;
   busy: "plan" | "run" | null;
   onLaunch: () => void;
+  autopilotOn: boolean;
+  worker: WorkerState | null;
+  paused: boolean;
 }) {
   const [working, setWorking] = useState(false);
   const Icon = profile.icon;
@@ -417,7 +460,21 @@ function AgentPanel({
   }
 
   let action: React.ReactNode;
-  switch (profile.key) {
+  if (autopilotOn && worker) {
+    const key = profile.key as AutoAgent;
+    action = (
+      <div className="grid grid-cols-[1fr_auto] gap-2">
+        <Button className="w-full" disabled={paused || worker.status === "working"} onClick={() => runNow(key)}>
+          {worker.status === "working" ? <Loader2 className="animate-spin" /> : <Zap />}
+          {worker.status === "working" ? "Au travail…" : "Lancer maintenant"}
+        </Button>
+        <Button variant="outline" onClick={() => togglePause(key)} aria-label={paused ? "Reprendre" : "Mettre en pause"}>
+          {paused ? <Play /> : <Pause />}
+          {paused ? "Reprendre" : "Pause"}
+        </Button>
+      </div>
+    );
+  } else switch (profile.key) {
     case "chef":
       action = (
         <Button variant="brand" className="w-full" disabled={!canLaunch} onClick={onLaunch}>
@@ -496,6 +553,8 @@ function AgentPanel({
           ))}
         </div>
 
+        {autopilotOn && worker && <WorkerLive worker={worker} />}
+
         {stat.tasks.length > 0 && profile.key !== "chef" && (
           <div className="space-y-2 rounded-2xl border bg-background/60 p-3">
             <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Mission du jour</p>
@@ -564,8 +623,8 @@ function PlanCard({ plan, isToday }: { plan: AppData["plan"]; isToday: boolean }
         <div className="px-5 py-12 text-center">
           <p className="text-sm font-semibold">Atlas attend ton signal</p>
           <p className="mx-auto mt-1 max-w-md text-[13px] text-muted-foreground">
-            Clique sur « Lancer ma journée » : Atlas fait le point sur ton pipeline, puis Scout prospecte, Lynx trouve les coordonnées,
-            Plume rédige les emails et Chrono met l&apos;agenda à jour.
+            Avec le pilote auto, Atlas établit le plan tout seul dès que ta zone et ta clé IA sont prêtes. Scout, Lynx, Plume et Chrono
+            travaillent ensuite chacun de leur côté, sans attendre.
           </p>
         </div>
       ) : (
@@ -644,5 +703,94 @@ function TaskRow({ task, index, stale }: { task: TeamTask; index: number; stale:
         )}
       </div>
     </li>
+  );
+}
+
+/* ---------- Pilote automatique : interrupteur, état en direct, journal ---------- */
+
+function AutopilotSwitch({ on, working }: { on: boolean; working: number }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label="Pilote automatique"
+      onClick={() => setAutopilot(!on)}
+      className={cn(
+        "group inline-flex h-11 items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition-all",
+        on ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200" : "bg-card text-muted-foreground",
+      )}
+    >
+      <span className={cn("relative h-6 w-11 rounded-full transition-colors", on ? "bg-emerald-500" : "bg-muted-foreground/30")}>
+        <span className={cn("absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform", on && "translate-x-5")} />
+      </span>
+      <span className="flex items-center gap-1.5">
+        <Power className="size-4" />
+        Pilote auto
+        {on && working > 0 && <Loader2 className="size-3.5 animate-spin" />}
+      </span>
+    </button>
+  );
+}
+
+const WORKER_LABEL: Record<WorkerState["status"], { label: string; cls: string }> = {
+  working: { label: "Au travail", cls: "bg-sky-500 text-white" },
+  idle: { label: "En veille", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" },
+  paused: { label: "En pause", cls: "bg-muted text-muted-foreground" },
+  off: { label: "Coupé", cls: "bg-muted text-muted-foreground" },
+  blocked: { label: "Bloqué", cls: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200" },
+  error: { label: "Erreur", cls: "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300" },
+};
+
+function WorkerLive({ worker }: { worker: WorkerState }) {
+  const s = WORKER_LABEL[worker.status];
+  return (
+    <div className="space-y-1.5 rounded-2xl border bg-background/60 p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">En direct</p>
+        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", s.cls)}>{s.label}</span>
+      </div>
+      <p className="text-[13px] font-medium">{worker.message}</p>
+      {worker.lastRun && <p className="text-[11px] text-muted-foreground">Dernier passage à {timeOf(worker.lastRun)}</p>}
+    </div>
+  );
+}
+
+function timeOf(iso: string) {
+  return new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+}
+
+function ActivityFeed({ log }: { log: AutopilotSnapshot["log"] }) {
+  return (
+    <section className="flex max-h-[560px] flex-col overflow-hidden rounded-3xl border bg-card shadow-soft">
+      <div className="flex items-center gap-3 border-b px-5 py-4">
+        <span className="grid size-9 place-items-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
+          <Activity className="size-4" />
+        </span>
+        <div>
+          <h2 className="text-[15px] font-bold">Activité en direct</h2>
+          <p className="text-xs text-muted-foreground">Ce que tes agents ont fait aujourd&apos;hui</p>
+        </div>
+      </div>
+      <ol className="flex-1 space-y-1 overflow-y-auto p-3">
+        {log.length === 0 && <li className="px-2 py-8 text-center text-[13px] text-muted-foreground">Rien pour l&apos;instant. Les agents notent ici chaque action.</li>}
+        {log.map((e) => {
+          const a = agentProfile(e.agent);
+          return (
+            <li key={e.id} className="animate-fade-up flex gap-3 rounded-xl px-2 py-2 hover:bg-muted/50">
+              <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", a.color.soft)}>
+                <a.icon className={cn("size-4", a.color.text)} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[12px]">
+                  <span className="font-bold">{a.name}</span> <span className="text-muted-foreground">· {timeOf(e.at)}</span>
+                </p>
+                <p className={cn("text-[13px]", e.tone === "error" && "text-red-600 dark:text-red-400")}>{e.text}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

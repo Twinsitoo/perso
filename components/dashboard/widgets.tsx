@@ -76,8 +76,8 @@ export function HeroCard({
 }) {
   const pct = goal > 0 ? Math.round((stats.revenueThisMonth / goal) * 100) : null;
   const chips = [
-    { href: "/prospects", icon: Phone, label: `${calls} appel${calls > 1 ? "s" : ""} à passer`, show: true },
-    { href: "/emails", icon: Mail, label: `${drafts} email${drafts > 1 ? "s" : ""} à valider`, show: true },
+    { href: "/prospects?appel=1", icon: Phone, label: `${calls} appel${calls > 1 ? "s" : ""} à passer`, show: true },
+    { href: "/emails?express=1", icon: Mail, label: `${drafts} email${drafts > 1 ? "s" : ""} à valider`, show: true },
     { href: "/agenda", icon: TriangleAlert, label: `${stats.overdueCount} relance${stats.overdueCount > 1 ? "s" : ""} en retard`, show: stats.overdueCount > 0, alert: true },
     { href: "/agenda", icon: CalendarClock, label: `${stats.callsThisWeek} call${stats.callsThisWeek > 1 ? "s" : ""} cette semaine`, show: true },
   ].filter((c) => c.show);

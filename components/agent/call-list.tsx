@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, Phone } from "lucide-react";
+import { ChevronDown, Phone, Zap } from "lucide-react";
+import { CallMode } from "./focus-modes";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -48,8 +49,11 @@ export function CallList({ data }: { data: AppData }) {
   const [open, setOpen] = useState(true);
   const [dateFor, setDateFor] = useState<{ prospect: Prospect; outcome: CallOutcome } | null>(null);
   const [when, setWhen] = useState("");
+  const [focus, setFocus] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("appel"));
 
-  if (queue.length === 0) return null;
+  // Le mode appel reste monté au même endroit jusqu'à son écran de fin, même quand la liste se vide
+  const modal = focus ? <CallMode data={data} onClose={() => setFocus(false)} /> : null;
+  if (queue.length === 0) return <>{modal}</>;
 
   function record(p: Prospect, outcome: CallOutcome, at?: string | null) {
     const res = logCall(p.id, outcome, { at });
@@ -59,11 +63,14 @@ export function CallList({ data }: { data: AppData }) {
   }
 
   return (
+    <>
+    {modal}
     <section className="animate-fade-up overflow-hidden rounded-3xl border bg-card shadow-soft">
+      <div className="flex items-center gap-3 bg-gradient-to-r from-amber-50 via-orange-50 to-transparent pr-4 dark:from-amber-500/10 dark:via-orange-500/5">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-3 bg-gradient-to-r from-amber-50 via-orange-50 to-transparent px-5 py-4 text-left dark:from-amber-500/10 dark:via-orange-500/5"
+        className="flex min-w-0 flex-1 items-center justify-between gap-3 px-5 py-4 text-left"
       >
         <span className="flex items-center gap-3">
           <span className="relative grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lift">
@@ -79,6 +86,11 @@ export function CallList({ data }: { data: AppData }) {
         </span>
         <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
+        <Button variant="brand" size="lg" className="shrink-0" onClick={() => setFocus(true)}>
+          <Zap />
+          Mode appel
+        </Button>
+      </div>
 
       {open && (
         <div className="grid gap-3 border-t p-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -187,5 +199,6 @@ export function CallList({ data }: { data: AppData }) {
         </DialogContent>
       </Dialog>
     </section>
+    </>
   );
 }

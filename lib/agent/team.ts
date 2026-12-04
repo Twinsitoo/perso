@@ -50,8 +50,12 @@ export function buildSnapshot(data: AppData): TeamSnapshot {
   };
 }
 
-/** Le chef établit le plan du jour et l'enregistre. */
-export async function makePlan(): Promise<TeamPlan> {
+/**
+ * Atlas établit le plan du jour et l'enregistre.
+ * En pilote automatique, les tâches des agents sont prises en charge par leurs boucles :
+ * on ne garde dans le plan que celles du fondateur.
+ */
+export async function makePlan({ humanOnly = false }: { humanOnly?: boolean } = {}): Promise<TeamPlan> {
   const data = getData();
   if (!data) throw new Error("Données non chargées.");
   const agent = agentSettings(data.settings);
@@ -64,7 +68,7 @@ export async function makePlan(): Promise<TeamPlan> {
     date: todayYMD(),
     briefing: res.briefing,
     created_at: new Date().toISOString(),
-    tasks: res.tasks.map<TeamTask>((t) => ({
+    tasks: res.tasks.filter((t) => !humanOnly || !AUTO_ACTIONS.includes(t.action)).map<TeamTask>((t) => ({
       id: crypto.randomUUID(),
       action: t.action,
       sector: t.sector || null,
@@ -78,8 +82,12 @@ export async function makePlan(): Promise<TeamPlan> {
     })),
   };
   savePlan(plan);
+  lastPlanHints = res.tasks.filter((t) => t.action === "prospecter" && t.sector).map((t) => ({ sector: t.sector, count: t.count }));
   return plan;
 }
+
+/** Secteurs qu'Atlas a confiés à Scout dans son dernier plan. */
+export let lastPlanHints: { sector: string; count: number }[] = [];
 
 const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? "s" : ""}`;
 

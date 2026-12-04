@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ArrowUpRight, Check, CheckCheck, Copy, Inbox, Loader2, Mail, PenLine, Send, Sparkles, Trash2, TriangleAlert, UserRound } from "lucide-react";
+import { ArrowUpRight, Check, CheckCheck, Zap, Copy, Inbox, Loader2, Mail, PenLine, Send, Sparkles, Trash2, TriangleAlert, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,6 +24,7 @@ import { agentSettings, deleteDraft, updateDraft, type AppData } from "@/lib/sto
 import { cn } from "@/lib/utils";
 import type { Prospect } from "@/types/database";
 import { useAgentStatus } from "./use-agent-status";
+import { EmailExpress } from "./focus-modes";
 
 type Tab = "drafts" | "queue" | "sent";
 
@@ -46,6 +47,7 @@ export function EmailsView({ data }: { data: AppData }) {
   const [drafting, setDrafting] = useState<Set<string> | "batch" | null>(null);
   const [sending, setSending] = useState<Set<string>>(new Set());
   const [confirmIds, setConfirmIds] = useState<string[] | null>(null);
+  const [express, setExpress] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("express"));
   // Toujours la version la plus récente des brouillons (corrections incluses)
   const confirm = confirmIds ? drafts.filter((d) => confirmIds.includes(d.id)) : null;
   const setConfirm = (list: EmailDraft[] | null) => setConfirmIds(list ? list.map((d) => d.id) : null);
@@ -105,6 +107,7 @@ export function EmailsView({ data }: { data: AppData }) {
 
   return (
     <div className="space-y-6">
+      {express && <EmailExpress data={data} canSend={Boolean(status?.mail)} onClose={() => setExpress(false)} />}
       <PageHeader
         icon={PenLine}
         eyebrow="Plume · Emails"
@@ -123,10 +126,16 @@ export function EmailsView({ data }: { data: AppData }) {
               <span className={cn("size-2 rounded-full", status?.mail ? "bg-emerald-500" : "bg-muted-foreground/40")} />
               {status === null ? "…" : status.mail ? "Gmail connecté" : "Gmail non configuré"}
             </span>
-            <Button variant="brand" disabled={!status?.ai || drafting !== null || !queue.length} onClick={() => prepare(queue.slice(0, 10), true)}>
+            <Button variant={drafts.length ? "outline" : "brand"} disabled={!status?.ai || drafting !== null || !queue.length} onClick={() => prepare(queue.slice(0, 10), true)}>
               {drafting === "batch" ? <Loader2 className="animate-spin" /> : <Sparkles />}
               {drafting === "batch" ? "Plume écrit…" : `Plume : rédiger ${Math.min(10, queue.length) || ""}`.trim()}
             </Button>
+            {drafts.length > 0 && (
+              <Button variant="brand" size="lg" onClick={() => setExpress(true)}>
+                <Zap />
+                Validation express ({drafts.length})
+              </Button>
+            )}
           </>
         }
       />
