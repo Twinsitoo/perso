@@ -82,7 +82,7 @@ export type EmailDraft = {
   sent_at: string | null;
 };
 
-export type AgentKey = "chef" | "prospection" | "emails" | "appels" | "agenda";
+export type AgentKey = "chef" | "prospection" | "coordonnees" | "emails" | "appels" | "agenda";
 
 export type TaskAction =
   | "prospecter"
@@ -98,7 +98,7 @@ export const AUTO_ACTIONS: TaskAction[] = ["prospecter", "trouver_coordonnees", 
 
 export const ACTION_AGENT: Record<TaskAction, AgentKey> = {
   prospecter: "prospection",
-  trouver_coordonnees: "prospection",
+  trouver_coordonnees: "coordonnees",
   rediger_emails: "emails",
   mettre_a_jour_agenda: "agenda",
   appeler: "appels",

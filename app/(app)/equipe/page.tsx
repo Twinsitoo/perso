@@ -1,8 +1,5 @@
-import type { Metadata } from "next";
-import { TeamPageView } from "@/components/views/simple-views";
-
-export const metadata: Metadata = { title: "Équipe" };
+import { redirect } from "next/navigation";
 
 export default function EquipePage() {
-  return <TeamPageView />;
+  redirect("/agents");
 }

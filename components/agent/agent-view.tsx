@@ -15,10 +15,15 @@ import {
   Mail,
   Phone,
   Plus,
+  Lightbulb,
+  Radar,
+  ScanSearch,
   Search,
+  SlidersHorizontal,
   Sparkles,
   UserRound,
 } from "lucide-react";
+import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -196,96 +201,111 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Agent de prospection"
-        description="Trouve les PME de ta zone par secteur, laisse l'IA les qualifier et récupérer leurs coordonnées, puis ajoute les meilleures au pipeline."
+        icon={Radar}
+        eyebrow="Scout · Prospection"
+        title="Trouve tes prochains clients"
+        description="Scout fouille le registre officiel des PME de ta zone, les note selon ton offre et écrit l'accroche. Lynx va chercher leurs coordonnées."
         actions={
           <Link href="/parametres#agent" className={buttonVariants({ variant: "outline" })}>
-            Réglages de l&apos;agent
+            <SlidersHorizontal />
+            Réglages des agents
           </Link>
         }
       />
 
       {/* Critères */}
       <form
-        className="grid gap-4 rounded-lg border bg-card p-5 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_0.6fr_0.7fr]"
+        className="animate-fade-up relative overflow-hidden rounded-3xl border bg-card p-5 shadow-soft sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
           search(1);
         }}
       >
-        <div className="space-y-1.5">
-          <Label htmlFor="ag-sector">Secteur</Label>
-          <NativeSelect id="ag-sector" value={query.secteur} onChange={(e) => setQuery({ ...query, secteur: e.target.value })}>
-            {SECTORS.map((s) => (
-              <option key={s.key} value={s.key}>
-                {s.label}
-              </option>
-            ))}
-            <option value="">Tous secteurs (mot-clé obligatoire)</option>
-          </NativeSelect>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="ag-q">Mot-clé (facultatif)</Label>
-          <Input id="ag-q" placeholder="ex. plombier, pizzeria…" value={query.q} onChange={(e) => setQuery({ ...query, q: e.target.value })} />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="ag-dep">Département</Label>
-          <Input
-            id="ag-dep"
-            placeholder="ex. 69"
-            maxLength={3}
-            value={query.departement}
-            onChange={(e) => setQuery({ ...query, departement: e.target.value })}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="ag-cp">Code postal</Label>
-          <Input
-            id="ag-cp"
-            placeholder="facultatif"
-            inputMode="numeric"
-            maxLength={5}
-            value={query.code_postal}
-            onChange={(e) => setQuery({ ...query, code_postal: e.target.value })}
-          />
-        </div>
-        <div className="flex flex-wrap items-end justify-between gap-3 md:col-span-2 xl:col-span-4">
+        <div aria-hidden className="absolute -top-20 -right-20 size-64 rounded-full bg-violet-200/40 blur-3xl dark:bg-violet-500/15" />
+        <div aria-hidden className="absolute -bottom-24 left-10 size-56 rounded-full bg-orange-200/40 blur-3xl dark:bg-orange-500/10" />
+        <div className="relative grid gap-4 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_0.6fr_0.7fr]">
           <div className="space-y-1.5">
-            <p className="text-sm font-medium">Taille</p>
-            <div className="flex flex-wrap gap-1.5">
-              {SIZES.map((s) => {
-                const on = query.tailles.includes(s.key);
-                return (
-                  <button
-                    key={s.key}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() =>
-                      setQuery({ ...query, tailles: on ? query.tailles.filter((t) => t !== s.key) : [...query.tailles, s.key] })
-                    }
-                    className={cn(
-                      "rounded-md border px-2.5 py-1 text-xs transition-colors",
-                      on ? "border-foreground/40 bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/60",
-                    )}
-                  >
-                    {s.label}
-                  </button>
-                );
-              })}
-            </div>
+            <Label htmlFor="ag-sector">Secteur</Label>
+            <NativeSelect id="ag-sector" className="h-11" value={query.secteur} onChange={(e) => setQuery({ ...query, secteur: e.target.value })}>
+              {SECTORS.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {s.label}
+                </option>
+              ))}
+              <option value="">Tous secteurs (mot-clé obligatoire)</option>
+            </NativeSelect>
           </div>
-          <Button type="submit" disabled={searching}>
-            {searching ? <Loader2 className="animate-spin" /> : <Search />}
-            Rechercher
-          </Button>
+          <div className="space-y-1.5">
+            <Label htmlFor="ag-q">Mot-clé (facultatif)</Label>
+            <Input id="ag-q" className="h-11" placeholder="ex. plombier, pizzeria…" value={query.q} onChange={(e) => setQuery({ ...query, q: e.target.value })} />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ag-dep">Département</Label>
+            <Input
+              id="ag-dep"
+              className="h-11"
+              placeholder="ex. 69"
+              maxLength={3}
+              value={query.departement}
+              onChange={(e) => setQuery({ ...query, departement: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ag-cp">Code postal</Label>
+            <Input
+              id="ag-cp"
+              className="h-11"
+              placeholder="facultatif"
+              inputMode="numeric"
+              maxLength={5}
+              value={query.code_postal}
+              onChange={(e) => setQuery({ ...query, code_postal: e.target.value })}
+            />
+          </div>
+          <div className="flex flex-wrap items-end justify-between gap-3 md:col-span-2 xl:col-span-4">
+            <div className="space-y-1.5">
+              <p className="text-sm font-medium">Taille</p>
+              <div className="flex flex-wrap gap-1.5">
+                {SIZES.map((s) => {
+                  const on = query.tailles.includes(s.key);
+                  return (
+                    <button
+                      key={s.key}
+                      type="button"
+                      aria-pressed={on}
+                      onClick={() =>
+                        setQuery({ ...query, tailles: on ? query.tailles.filter((t) => t !== s.key) : [...query.tailles, s.key] })
+                      }
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
+                        on
+                          ? "bg-violet-500 text-white shadow-[0_6px_14px_-6px_rgb(139_92_246/70%)]"
+                          : "bg-muted text-muted-foreground hover:bg-violet-100 hover:text-violet-700 dark:hover:bg-violet-500/20 dark:hover:text-violet-200",
+                      )}
+                    >
+                      {on && <Check className="size-3" strokeWidth={3} />}
+                      {s.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <Button type="submit" variant="brand" size="lg" disabled={searching} className="min-w-44">
+              {searching ? <Loader2 className="animate-spin" /> : <Search />}
+              {searching ? "Scout fouille…" : "Lancer Scout"}
+            </Button>
+          </div>
         </div>
       </form>
+
+      {!result && !searching && <ScoutIdle />}
+      {searching && !result && <ScoutIdle searching />}
 
       {result && (
         <>
           {/* Barre d'actions */}
-          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex items-center gap-3 text-[13px] text-muted-foreground">
+          <div className="sticky top-14 z-30 flex flex-col gap-3 rounded-2xl border bg-card/90 px-4 py-3 shadow-soft backdrop-blur md:top-3 lg:flex-row lg:items-center lg:justify-between">
+            <label className="flex items-center gap-3 text-[13px] text-muted-foreground">
               <input
                 type="checkbox"
                 aria-label="Tout sélectionner"
@@ -294,25 +314,36 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
                 onChange={() => setSelected(allSelected ? new Set() : new Set(companies.map((c) => c.siren)))}
               />
               <span>
-                <span className="font-medium text-foreground tabular-nums">{result.total.toLocaleString("fr-FR")}</span> entreprises · page{" "}
+                <span className="font-bold text-foreground tabular-nums">{result.total.toLocaleString("fr-FR")}</span> entreprises · page{" "}
                 {result.page}/{Math.max(1, result.total_pages)}
                 {result.excluded > 0 && <> · {result.excluded} exclue{result.excluded > 1 ? "s" : ""} (opposition à la prospection)</>}
+                {chosen.length > 0 && (
+                  <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
+                    {chosen.length} sélectionnée{chosen.length > 1 ? "s" : ""}
+                  </span>
+                )}
               </span>
-            </div>
+            </label>
             <div className="flex flex-wrap items-center gap-2">
-              <Button variant="outline" disabled={!result.ai_enabled || analysing || !companies.length} onClick={analyse}>
+              <Button
+                variant="outline"
+                className="border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-500/30 dark:text-violet-200 dark:hover:bg-violet-500/10"
+                disabled={!result.ai_enabled || analysing || !companies.length}
+                onClick={analyse}
+              >
                 {analysing ? <Loader2 className="animate-spin" /> : <Sparkles />}
-                {analysed ? "Ré-analyser" : "Analyser avec l'IA"}
+                {analysing ? "Scout analyse…" : analysed ? "Ré-analyser" : "Scout : noter les entreprises"}
               </Button>
               <Button
                 variant="outline"
+                className="border-sky-200 text-sky-700 hover:bg-sky-50 dark:border-sky-500/30 dark:text-sky-200 dark:hover:bg-sky-500/10"
                 disabled={!result.ai_enabled || !chosen.length || enriching.size > 0}
                 onClick={() => enrich(chosen)}
               >
-                {enriching.size > 0 ? <Loader2 className="animate-spin" /> : <Phone />}
-                Trouver les coordonnées{chosen.length ? ` (${Math.min(10, chosen.length)})` : ""}
+                {enriching.size > 0 ? <Loader2 className="animate-spin" /> : <ScanSearch />}
+                Lynx : coordonnées{chosen.length ? ` (${Math.min(10, chosen.length)})` : ""}
               </Button>
-              <Button disabled={!chosen.length} onClick={() => addToPipeline(chosen)}>
+              <Button variant="brand" disabled={!chosen.length} onClick={() => addToPipeline(chosen)}>
                 <Plus />
                 Ajouter au pipeline{chosen.length ? ` (${chosen.length})` : ""}
               </Button>
@@ -320,52 +351,51 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
           </div>
 
           {!result.ai_enabled && (
-            <p className="rounded-lg border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
-              L&apos;IA n&apos;est pas encore branchée : la recherche fonctionne, mais l&apos;analyse et la recherche de coordonnées
-              demandent une clé API Claude (variable <code className="text-foreground">ANTHROPIC_API_KEY</code>, voir le README).
+            <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+              L&apos;IA n&apos;est pas encore branchée : la recherche fonctionne, mais Scout et Lynx demandent une clé API Claude (variable{" "}
+              <code className="font-semibold">ANTHROPIC_API_KEY</code>, voir le README).
             </p>
           )}
 
           {/* Résultats */}
-          <div className="overflow-hidden rounded-lg border bg-card">
-            {companies.length === 0 && (
-              <p className="px-5 py-10 text-center text-[13px] text-muted-foreground">Aucune entreprise sur cette page.</p>
-            )}
-            {companies.map((c, i) => (
-              <CompanyRow
-                key={c.siren}
-                company={c}
-                first={i === 0}
-                checked={selected.has(c.siren)}
-                inPipeline={known(c)}
-                enriching={enriching.has(c.siren)}
-                aiEnabled={result.ai_enabled}
-                onToggle={() =>
-                  setSelected((s) => {
-                    const n = new Set(s);
-                    if (n.has(c.siren)) n.delete(c.siren);
-                    else n.add(c.siren);
-                    return n;
-                  })
-                }
-                onEnrich={() => enrich([c])}
-                onAdd={() => addToPipeline([c])}
-              />
-            ))}
-          </div>
+          {companies.length === 0 ? (
+            <p className="rounded-2xl border bg-card px-5 py-10 text-center text-[13px] text-muted-foreground">Aucune entreprise sur cette page.</p>
+          ) : (
+            <div className="grid gap-4 xl:grid-cols-2">
+              {companies.map((c, i) => (
+                <CompanyCard
+                  key={c.siren}
+                  company={c}
+                  index={i}
+                  checked={selected.has(c.siren)}
+                  inPipeline={known(c)}
+                  enriching={enriching.has(c.siren)}
+                  aiEnabled={result.ai_enabled}
+                  onToggle={() =>
+                    setSelected((s) => {
+                      const n = new Set(s);
+                      if (n.has(c.siren)) n.delete(c.siren);
+                      else n.add(c.siren);
+                      return n;
+                    })
+                  }
+                  onEnrich={() => enrich([c])}
+                  onAdd={() => addToPipeline([c])}
+                />
+              ))}
+            </div>
+          )}
 
           {result.total_pages > 1 && (
-            <div className="flex items-center justify-end gap-2">
-              <Button variant="outline" size="sm" disabled={searching || result.page <= 1} onClick={() => search(result.page - 1)}>
+            <div className="flex items-center justify-center gap-2">
+              <Button variant="outline" disabled={searching || result.page <= 1} onClick={() => search(result.page - 1)}>
                 <ChevronLeft />
                 Précédente
               </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={searching || result.page >= result.total_pages}
-                onClick={() => search(result.page + 1)}
-              >
+              <span className="rounded-full bg-muted px-3 py-1 text-xs font-semibold tabular-nums">
+                {result.page} / {result.total_pages}
+              </span>
+              <Button variant="outline" disabled={searching || result.page >= result.total_pages} onClick={() => search(result.page + 1)}>
                 Suivante
                 <ChevronRight />
               </Button>
@@ -383,16 +413,55 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
   );
 }
 
-function ScorePill({ score }: { score: number }) {
+/** État d'attente : le radar de Scout. */
+function ScoutIdle({ searching = false }: { searching?: boolean }) {
   return (
-    <span
-      title="Potentiel estimé par l'IA"
-      className={cn(
-        "inline-flex h-6 min-w-10 items-center justify-center rounded-md border px-1.5 text-xs font-semibold tabular-nums",
-        score >= 75 ? "border-primary/40 text-primary" : score >= 45 ? "text-foreground" : "text-muted-foreground",
-      )}
-    >
-      {score}
+    <div className="animate-fade-up grid place-items-center gap-5 rounded-3xl border border-dashed bg-card/60 px-6 py-14 text-center">
+      <div className="relative grid size-32 place-items-center">
+        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-violet-400/30" />
+        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-orange-300/30 [animation-delay:1.2s]" />
+        <span className="absolute inset-3 rounded-full border-2 border-dashed border-violet-300/60 dark:border-violet-500/40" />
+        <span className={cn("absolute inset-3 rounded-full", searching ? "animate-spin" : "animate-spin-slow")}>
+          <span className="absolute top-0 left-1/2 size-2.5 -translate-x-1/2 rounded-full bg-violet-500" />
+        </span>
+        <span className="grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-lift">
+          <Radar className="size-8" />
+        </span>
+      </div>
+      <div>
+        <p className="text-base font-bold">{searching ? "Scout fouille le registre…" : "Scout est prêt à partir en chasse"}</p>
+        <p className="mx-auto mt-1 max-w-md text-[13px] text-muted-foreground">
+          {searching
+            ? "Il récupère les PME actives de ta zone, avec leurs dirigeants et leurs chiffres."
+            : "Choisis un secteur et ta zone, puis lance Scout. Il te ramène les PME actives, les note de 0 à 100 et te propose l'accroche parfaite."}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ScoreRing({ score }: { score: number }) {
+  const r = 18;
+  const c = 2 * Math.PI * r;
+  const color = score >= 75 ? "#10b981" : score >= 55 ? "#f97316" : score >= 35 ? "#f59e0b" : "#94a3b8";
+  return (
+    <span className="relative grid size-12 shrink-0 place-items-center" title="Potentiel estimé par Scout">
+      <svg viewBox="0 0 44 44" className="absolute inset-0 -rotate-90">
+        <circle cx="22" cy="22" r={r} fill="none" stroke="currentColor" className="text-muted" strokeWidth={4} />
+        <circle
+          cx="22"
+          cy="22"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={4}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - score / 100)}
+          style={{ transition: "stroke-dashoffset 1s cubic-bezier(.2,.7,.2,1)" }}
+        />
+      </svg>
+      <span className="text-[13px] font-extrabold tabular-nums">{score}</span>
     </span>
   );
 }
@@ -402,7 +471,7 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button
       type="button"
-      className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+      className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-violet-700 hover:bg-white dark:bg-white/10 dark:text-violet-200"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -419,23 +488,23 @@ function CopyButton({ text }: { text: string }) {
   );
 }
 
-function ContactLink({ href, icon: Icon, children }: { href: string; icon: React.ElementType; children: React.ReactNode }) {
+function ContactChip({ href, icon: Icon, tone, children }: { href: string; icon: React.ElementType; tone: string; children: React.ReactNode }) {
   return (
     <a
       href={href}
       target={href.startsWith("http") ? "_blank" : undefined}
       rel="noreferrer"
-      className="inline-flex max-w-full items-center gap-1.5 truncate text-xs hover:text-primary"
+      className={cn("inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2.5 py-1 text-[11px] font-semibold transition-transform hover:-translate-y-0.5", tone)}
     >
-      <Icon className="size-3.5 shrink-0 text-muted-foreground" />
+      <Icon className="size-3.5 shrink-0" />
       <span className="truncate">{children}</span>
     </a>
   );
 }
 
-function CompanyRow({
+function CompanyCard({
   company: c,
-  first,
+  index,
   checked,
   inPipeline,
   enriching,
@@ -445,7 +514,7 @@ function CompanyRow({
   onAdd,
 }: {
   company: Company;
-  first: boolean;
+  index: number;
   checked: boolean;
   inPipeline: boolean;
   enriching: boolean;
@@ -454,104 +523,117 @@ function CompanyRow({
   onEnrich: () => void;
   onAdd: () => void;
 }) {
-  const facts = [c.activity, c.city, c.headcount, c.revenue ? `CA ${c.revenue_year} ${formatEUR(c.revenue)}` : null].filter(Boolean);
+  const facts = [c.activity, c.city, c.headcount, c.revenue ? `CA ${c.revenue_year} ${formatEUR(c.revenue)}` : null].filter(Boolean) as string[];
   const linkedinSearch = `https://www.linkedin.com/search/results/all/?keywords=${encodeURIComponent(
     c.leader ? `${c.leader.name} ${c.name}` : c.name,
   )}`;
   const hasContacts = c.website || c.phone || c.email || c.linkedin_url;
 
   return (
-    <div className={cn("flex gap-3 px-5 py-4", !first && "border-t", checked && "bg-accent/40")}>
-      <input
-        type="checkbox"
-        aria-label={`Sélectionner ${c.name}`}
-        className="mt-1 size-4 shrink-0 accent-primary"
-        checked={checked}
-        onChange={onToggle}
-      />
-      <div className="min-w-0 flex-1 space-y-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              {c.score != null && <ScorePill score={c.score} />}
-              <p className="text-sm font-medium">{c.name}</p>
-              {inPipeline && <span className="rounded border px-1.5 py-0.5 text-[11px] text-muted-foreground">Dans le pipeline</span>}
-            </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">{facts.join(" · ")}</p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {aiEnabled && !hasContacts && (
-              <Button variant="ghost" size="sm" disabled={enriching} onClick={onEnrich}>
-                {enriching ? <Loader2 className="animate-spin" /> : <Phone />}
-                {enriching ? "Recherche…" : "Coordonnées"}
-              </Button>
-            )}
-            <Button variant="outline" size="sm" disabled={inPipeline} onClick={onAdd}>
-              <Plus />
-              Ajouter
-            </Button>
-          </div>
-        </div>
-
-        {(c.reason || c.idea) && (
-          <div className="space-y-1 text-[13px]">
-            {c.reason && <p className="text-muted-foreground">{c.reason}</p>}
-            {c.idea && (
-              <p>
-                <span className="text-muted-foreground">Idée : </span>
-                {c.idea}
-              </p>
+    <article
+      className={cn(
+        "animate-fade-up flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-soft transition-all hover:shadow-lift sm:p-5",
+        checked && "ring-2 ring-primary/60",
+        inPipeline && "opacity-70",
+      )}
+      style={{ animationDelay: `${Math.min(index, 10) * 40}ms` }}
+    >
+      <div className="flex items-start gap-3">
+        <input
+          type="checkbox"
+          aria-label={`Sélectionner ${c.name}`}
+          className="mt-1 size-4 shrink-0 accent-primary"
+          checked={checked}
+          onChange={onToggle}
+        />
+        {c.score != null ? <ScoreRing score={c.score} /> : <InitialsAvatar name={c.name} className="size-12 rounded-2xl text-sm" />}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[15px] leading-tight font-bold">{c.name}</p>
+            {inPipeline && (
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                Dans le pipeline
+              </span>
             )}
           </div>
-        )}
-
-        {c.hook && (
-          <div className="rounded-md border bg-background px-3 py-2">
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-muted-foreground">Accroche proposée</span>
-              <CopyButton text={c.hook} />
-            </div>
-            <p className="text-[13px]">{c.hook}</p>
+          <div className="mt-1.5 flex flex-wrap gap-1">
+            {facts.map((f) => (
+              <span key={f} className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] text-muted-foreground">
+                {f}
+              </span>
+            ))}
           </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-          {c.leader && (
-            <span className="inline-flex items-center gap-1.5 text-xs">
-              <UserRound className="size-3.5 text-muted-foreground" />
-              {c.leader.name}
-              {c.leader.role && <span className="text-muted-foreground">· {c.leader.role}</span>}
-            </span>
-          )}
-          {c.phone && (
-            <ContactLink href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} icon={Phone}>
-              {c.phone}
-            </ContactLink>
-          )}
-          {c.email && (
-            <ContactLink href={`mailto:${c.email}`} icon={Mail}>
-              {c.email}
-            </ContactLink>
-          )}
-          {c.website && (
-            <ContactLink href={c.website} icon={Globe}>
-              {c.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
-            </ContactLink>
-          )}
-          <ContactLink href={c.linkedin_url ?? linkedinSearch} icon={LinkedinIcon}>
-            {c.linkedin_url ? "Page LinkedIn" : "Chercher sur LinkedIn"}
-          </ContactLink>
-          <ContactLink href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${c.siren}`} icon={Building2}>
-            Fiche officielle
-          </ContactLink>
-          {!c.website && (
-            <ContactLink href={`https://www.google.com/search?q=${encodeURIComponent(`${c.name} ${c.city ?? ""}`)}`} icon={ExternalLink}>
-              Google
-            </ContactLink>
-          )}
         </div>
-        {c.summary && <p className="text-xs text-muted-foreground">{c.summary}</p>}
       </div>
-    </div>
+
+      {c.reason && <p className="text-[13px] text-muted-foreground">{c.reason}</p>}
+
+      {c.idea && (
+        <div className="flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
+          <Lightbulb className="mt-0.5 size-4 shrink-0 text-amber-500" />
+          <p>{c.idea}</p>
+        </div>
+      )}
+
+      {c.hook && (
+        <div className="rounded-xl bg-violet-50 px-3 py-2.5 dark:bg-violet-500/10">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <span className="text-[11px] font-bold tracking-wide text-violet-700 uppercase dark:text-violet-300">Accroche de Scout</span>
+            <CopyButton text={c.hook} />
+          </div>
+          <p className="text-[13px] text-violet-950 dark:text-violet-100">{c.hook}</p>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        {c.leader && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1 text-[11px] font-semibold">
+            <UserRound className="size-3.5 text-muted-foreground" />
+            {c.leader.name}
+            {c.leader.role && <span className="font-normal text-muted-foreground">· {c.leader.role}</span>}
+          </span>
+        )}
+        {c.phone && (
+          <ContactChip href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} icon={Phone} tone="bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+            {c.phone}
+          </ContactChip>
+        )}
+        {c.email && (
+          <ContactChip href={`mailto:${c.email}`} icon={Mail} tone="bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
+            {c.email}
+          </ContactChip>
+        )}
+        {c.website && (
+          <ContactChip href={c.website} icon={Globe} tone="bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-200">
+            {c.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
+          </ContactChip>
+        )}
+        <ContactChip href={c.linkedin_url ?? linkedinSearch} icon={LinkedinIcon} tone="bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-200">
+          {c.linkedin_url ? "LinkedIn" : "Chercher sur LinkedIn"}
+        </ContactChip>
+        <ContactChip href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${c.siren}`} icon={Building2} tone="bg-muted text-muted-foreground">
+          Fiche officielle
+        </ContactChip>
+        {!c.website && (
+          <ContactChip href={`https://www.google.com/search?q=${encodeURIComponent(`${c.name} ${c.city ?? ""}`)}`} icon={ExternalLink} tone="bg-muted text-muted-foreground">
+            Google
+          </ContactChip>
+        )}
+      </div>
+      {c.summary && <p className="text-xs text-muted-foreground">{c.summary}</p>}
+
+      <div className="mt-auto flex items-center justify-end gap-2 border-t pt-3">
+        {aiEnabled && !hasContacts && (
+          <Button variant="ghost" size="sm" className="text-sky-700 dark:text-sky-300" disabled={enriching} onClick={onEnrich}>
+            {enriching ? <Loader2 className="animate-spin" /> : <ScanSearch />}
+            {enriching ? "Lynx cherche…" : "Lynx : coordonnées"}
+          </Button>
+        )}
+        <Button size="sm" variant={inPipeline ? "secondary" : "default"} disabled={inPipeline} onClick={onAdd}>
+          {inPipeline ? <Check /> : <Plus />}
+          {inPipeline ? "Ajouté" : "Ajouter"}
+        </Button>
+      </div>
+    </article>
   );
 }

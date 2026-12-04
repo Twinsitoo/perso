@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, ArrowUpDown, Download, Loader2, Plus, Search, Upload, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Bell, Download, Globe, Loader2, Mail, Phone, Plus, Search, Upload, X } from "lucide-react";
+import { InitialsAvatar } from "@/components/ui/initials-avatar";
+import { LinkedinIcon } from "@/components/ui/linkedin-icon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { PRIORITIES } from "@/lib/constants";
+import { PRIORITIES, stageColor } from "@/lib/constants";
 import { exportProspectsCSV, parseProspectsCSV } from "@/lib/csv";
 import { formatDate, formatEUR, todayYMD } from "@/lib/format";
 import { importProspects } from "@/lib/store";
@@ -35,7 +37,7 @@ function SortHeader({
 }) {
   const Icon = sort.key !== k ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
   return (
-    <th className={cn("px-3 py-2.5 text-left font-medium", className)}>
+    <th className={cn("px-3 py-3 text-left font-semibold", className)}>
       <button
         type="button"
         onClick={() => onSort(k)}
@@ -117,6 +119,11 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
   }, [prospects, q, stage, priority, source, city, sort, stageIndex]);
 
   const hasFilters = q || stage || priority || source || city;
+  const stageCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of prospects) m.set(p.stage, (m.get(p.stage) ?? 0) + 1);
+    return m;
+  }, [prospects]);
   const total = rows.reduce((s, p) => s + p.estimated_amount, 0);
 
   function toggleSort(key: SortKey) {
@@ -170,15 +177,45 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <NativeSelect value={stage} onChange={(e) => setStage(e.target.value)} className="sm:w-44" aria-label="Filtrer par étape">
-          <option value="">Toutes les étapes</option>
-          {settings.stages.map((s) => (
-            <option key={s.key} value={s.key}>
+      <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="tablist" aria-label="Filtrer par étape">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={!stage}
+          onClick={() => setStage("")}
+          className={cn(
+            "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all",
+            !stage ? "bg-foreground text-background shadow-soft" : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground",
+          )}
+        >
+          Tous
+          <span className="tabular-nums opacity-70">{prospects.length}</span>
+        </button>
+        {settings.stages.map((s) => {
+          const c = stageColor(s.color);
+          const n = stageCounts.get(s.key) ?? 0;
+          const on = stage === s.key;
+          return (
+            <button
+              key={s.key}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setStage(on ? "" : s.key)}
+              className={cn(
+                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all",
+                on ? cn(c.badge, "ring-2 ring-current/30 shadow-soft") : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground",
+              )}
+            >
+              <span className={cn("size-2 rounded-full", c.dot)} />
               {s.label}
-            </option>
-          ))}
-        </NativeSelect>
+              <span className="tabular-nums opacity-70">{n}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
         <NativeSelect value={priority} onChange={(e) => setPriority(e.target.value)} className="sm:w-40" aria-label="Filtrer par priorité">
           <option value="">Toutes priorités</option>
           {PRIORITIES.map((p) => (
@@ -219,22 +256,24 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
           </Button>
         )}
         <p className="col-span-2 text-xs text-muted-foreground sm:ml-auto">
-          {rows.length} prospect{rows.length > 1 ? "s" : ""} · {formatEUR(total)}
+          <span className="font-semibold text-foreground">{rows.length}</span> prospect{rows.length > 1 ? "s" : ""} ·{" "}
+          <span className="font-semibold text-foreground">{formatEUR(total)}</span>
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-xl border bg-card">
+      <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[860px] text-sm">
-            <thead className="border-b bg-muted/40 text-xs text-muted-foreground">
+          <table className="w-full min-w-[1100px] text-sm">
+            <thead className="border-b bg-accent/50 text-[11px] tracking-wide text-muted-foreground uppercase">
               <tr>
-                <SortHeader sort={sort} onSort={toggleSort} k="company">Entreprise</SortHeader>
+                <SortHeader sort={sort} onSort={toggleSort} k="company" className="pl-5">Entreprise</SortHeader>
+                <th className="px-3 py-3 text-left font-semibold">Contact</th>
                 <SortHeader sort={sort} onSort={toggleSort} k="city">Ville</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="stage">Étape</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="estimated_amount" className="text-right">Montant</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="priority">Priorité</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="next_follow_up">Relance</SortHeader>
-                <th className="px-3 py-2.5 text-left font-medium">Source</th>
+                <th className="px-3 py-3 text-left font-semibold">Source</th>
                 <SortHeader sort={sort} onSort={toggleSort} k="created_at">Ajouté</SortHeader>
               </tr>
             </thead>
@@ -247,38 +286,70 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
                   <tr
                     key={p.id}
                     onClick={() => router.push(`/prospects/${p.id}`)}
-                    className="cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/40"
+                    className="group cursor-pointer border-b transition-colors last:border-0 hover:bg-accent/40"
                   >
-                    <td className="px-3 py-2.5">
-                      <Link href={`/prospects/${p.id}`} className="font-medium hover:text-primary" onClick={(e) => e.stopPropagation()}>
-                        {p.company}
-                      </Link>
-                      <p className="text-xs text-muted-foreground">{p.contact_name ?? "—"}</p>
+                    <td className="py-3 pr-3 pl-5">
+                      <div className="flex min-w-[240px] items-center gap-3">
+                        <InitialsAvatar name={p.company} />
+                        <div className="min-w-0">
+                          <Link href={`/prospects/${p.id}`} className="font-semibold group-hover:text-primary" onClick={(e) => e.stopPropagation()}>
+                            {p.company}
+                          </Link>
+                          <p className="truncate text-xs text-muted-foreground">{[p.contact_name, p.sector].filter(Boolean).join(" · ") || "—"}</p>
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-3 py-2.5 text-muted-foreground">{p.city ?? "—"}</td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        <ContactIcon href={p.phone ? `tel:${p.phone.replace(/\s/g, "")}` : null} label={p.phone} tone="bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+                          <Phone className="size-3.5" />
+                        </ContactIcon>
+                        <ContactIcon href={p.email ? `mailto:${p.email}` : null} label={p.email} tone="bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                          <Mail className="size-3.5" />
+                        </ContactIcon>
+                        <ContactIcon href={p.linkedin_url} label="LinkedIn" tone="bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300" external>
+                          <LinkedinIcon className="size-3.5" />
+                        </ContactIcon>
+                        <ContactIcon href={p.website} label={p.website} tone="bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300" external>
+                          <Globe className="size-3.5" />
+                        </ContactIcon>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">{p.city ?? "—"}</td>
+                    <td className="px-3 py-3">
                       <StageBadge stage={p.stage} stages={settings.stages} />
                     </td>
-                    <td className="px-3 py-2.5 text-right font-medium tabular-nums">{formatEUR(p.estimated_amount)}</td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-3 py-3 text-right font-bold tabular-nums">{formatEUR(p.estimated_amount)}</td>
+                    <td className="px-3 py-3">
                       <PriorityBadge priority={p.priority} />
                     </td>
-                    <td
-                      className={cn(
-                        "px-3 py-2.5 whitespace-nowrap tabular-nums",
-                        overdue ? "text-primary" : dueToday ? "font-medium text-foreground" : "text-muted-foreground",
+                    <td className="px-3 py-3 whitespace-nowrap tabular-nums">
+                      {p.next_follow_up ? (
+                        <span
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                            overdue
+                              ? "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300"
+                              : dueToday
+                                ? "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300"
+                                : "text-muted-foreground",
+                          )}
+                        >
+                          {(overdue || dueToday) && <Bell className="size-3" />}
+                          {formatDate(p.next_follow_up)}
+                        </span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
                       )}
-                    >
-                      {p.next_follow_up ? formatDate(p.next_follow_up) : "—"}
                     </td>
-                    <td className="px-3 py-2.5 text-muted-foreground">{p.source ?? "—"}</td>
-                    <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">{formatDate(p.created_at)}</td>
+                    <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">{p.source ?? "—"}</td>
+                    <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">{formatDate(p.created_at)}</td>
                   </tr>
                 );
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-3 py-16 text-center text-muted-foreground">
+                  <td colSpan={9} className="px-3 py-16 text-center text-muted-foreground">
                     {prospects.length === 0 ? (
                       <>
                         Aucun prospect pour l&apos;instant.{" "}
@@ -302,5 +373,32 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
         Source, Étape, Montant estimé, Priorité, Prochaine relance, Besoins. Séparateur « , » ou « ; ».
       </p>
     </div>
+  );
+}
+
+function ContactIcon({
+  href,
+  label,
+  tone,
+  external,
+  children,
+}: {
+  href: string | null;
+  label: string | null;
+  tone: string;
+  external?: boolean;
+  children: React.ReactNode;
+}) {
+  if (!href) return <span className="grid size-7 place-items-center rounded-lg bg-muted/60 text-muted-foreground/30">{children}</span>;
+  return (
+    <a
+      href={href}
+      title={label ?? undefined}
+      target={external ? "_blank" : undefined}
+      rel={external ? "noopener noreferrer" : undefined}
+      className={cn("grid size-7 place-items-center rounded-lg transition-transform hover:scale-110", tone)}
+    >
+      {children}
+    </a>
   );
 }

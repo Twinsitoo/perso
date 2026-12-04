@@ -16,7 +16,8 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { Plus } from "lucide-react";
+import { Bell, Phone, Plus } from "lucide-react";
+import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { LostDialog } from "@/components/prospects/lost-dialog";
 import { PriorityBadge } from "@/components/prospects/badges";
 import { stageColor } from "@/lib/constants";
@@ -32,31 +33,54 @@ function ProspectCard({ prospect, stageType, overlay = false }: { prospect: Pros
   return (
     <div
       className={cn(
-        "rounded-md border bg-card px-3 py-2.5 text-left transition-colors",
-        overlay ? "shadow-lg" : "hover:border-foreground/20",
+        "group rounded-xl border bg-card p-3 text-left shadow-soft transition-all",
+        overlay ? "rotate-2 shadow-lift ring-2 ring-primary/40" : "hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lift",
+        prospect.priority === "haute" && "border-l-4 border-l-red-400",
       )}
     >
-      <Link
-        href={`/prospects/${prospect.id}`}
-        className="line-clamp-2 text-[13px] leading-snug font-medium"
-        onClick={(e) => overlay && e.preventDefault()}
-      >
-        {prospect.company}
-      </Link>
-      {prospect.contact_name && <p className="mt-0.5 truncate text-xs text-muted-foreground">{prospect.contact_name}</p>}
-      <div className="mt-2.5 flex items-center justify-between gap-2">
-        <span className="text-[13px] tabular-nums">{formatEUR(prospect.estimated_amount)}</span>
+      <div className="flex items-start gap-2.5">
+        <InitialsAvatar name={prospect.company} className="size-8 rounded-lg text-[11px]" />
+        <div className="min-w-0 flex-1">
+          <Link
+            href={`/prospects/${prospect.id}`}
+            className="line-clamp-2 text-[13px] leading-snug font-semibold hover:text-primary"
+            onClick={(e) => overlay && e.preventDefault()}
+          >
+            {prospect.company}
+          </Link>
+          {(prospect.contact_name || prospect.city) && (
+            <p className="mt-0.5 truncate text-[11px] text-muted-foreground">{[prospect.contact_name, prospect.city].filter(Boolean).join(" · ")}</p>
+          )}
+        </div>
+      </div>
+      <div className="mt-3 flex items-center justify-between gap-2">
+        <span className="rounded-lg bg-muted/70 px-2 py-0.5 text-[12px] font-bold tabular-nums">{formatEUR(prospect.estimated_amount)}</span>
         <PriorityBadge priority={prospect.priority} />
       </div>
       {(prospect.next_follow_up || prospect.next_call_at) && stageType === "open" && (
-        <div className="mt-2 space-y-0.5 text-[11px] tabular-nums">
+        <div className="mt-2.5 flex flex-wrap gap-1 text-[10px] font-semibold tabular-nums">
           {prospect.next_follow_up && (
-            <p className={cn(overdue ? "text-primary" : dueToday ? "text-foreground" : "text-muted-foreground")}>
-              Relance {formatDate(prospect.next_follow_up)}
-              {overdue ? " · en retard" : dueToday ? " · aujourd'hui" : ""}
-            </p>
+            <span
+              className={cn(
+                "inline-flex items-center gap-1 rounded-full px-2 py-0.5",
+                overdue
+                  ? "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300"
+                  : dueToday
+                    ? "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300"
+                    : "bg-muted text-muted-foreground",
+              )}
+            >
+              <Bell className="size-3" />
+              {overdue ? "En retard · " : dueToday ? "Aujourd'hui · " : ""}
+              {formatDate(prospect.next_follow_up)}
+            </span>
           )}
-          {prospect.next_call_at && <p className="text-muted-foreground">Call {formatDateTime(prospect.next_call_at)}</p>}
+          {prospect.next_call_at && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+              <Phone className="size-3" />
+              {formatDateTime(prospect.next_call_at)}
+            </span>
+          )}
         </div>
       )}
     </div>
@@ -77,37 +101,43 @@ function DraggableCard({ prospect, stageType }: { prospect: Prospect; stageType:
   );
 }
 
-function Column({ stage, prospects, isFirst }: { stage: Stage; prospects: Prospect[]; isFirst: boolean }) {
+function Column({ stage, prospects, isFirst, index }: { stage: Stage; prospects: Prospect[]; isFirst: boolean; index: number }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.key });
   const total = prospects.reduce((s, p) => s + p.estimated_amount, 0);
   const color = stageColor(stage.color);
   return (
-    <div className="flex w-[264px] shrink-0 flex-col">
-      <div className="mb-2 flex items-center gap-2 px-1 text-xs">
-        <span className={cn("size-1.5 rounded-full", color.dot)} />
-        <h2 className="truncate font-medium">{stage.label}</h2>
-        <span className="text-muted-foreground tabular-nums">{prospects.length}</span>
-        <span className="ml-auto text-muted-foreground tabular-nums" title={formatEUR(total)}>
-          {formatEURCompact(total)}
-        </span>
+    <div className="animate-fade-up flex w-[272px] shrink-0 flex-col" style={{ animationDelay: `${index * 50}ms` }}>
+      <div className="mb-2.5 overflow-hidden rounded-xl border bg-card shadow-soft">
+        <div className="h-1" style={{ background: color.hex }} />
+        <div className="flex items-center gap-2 px-3 py-2.5">
+          <span className={cn("grid h-5 min-w-5 place-items-center rounded-md px-1 text-[11px] font-bold text-white tabular-nums", color.dot)}>
+            {prospects.length}
+          </span>
+          <h2 className="truncate text-[13px] font-bold">{stage.label}</h2>
+          <span className="ml-auto text-xs font-semibold text-muted-foreground tabular-nums" title={formatEUR(total)}>
+            {formatEURCompact(total)}
+          </span>
+        </div>
       </div>
       <div
         ref={setNodeRef}
         className={cn(
-          "flex min-h-40 flex-1 flex-col gap-1.5 rounded-lg bg-muted/40 p-1.5 transition-colors",
-          isOver && "bg-muted ring-1 ring-foreground/15",
+          "flex min-h-40 flex-1 flex-col gap-2 rounded-2xl p-1.5 transition-all",
+          isOver ? "bg-accent ring-2 ring-primary/40 ring-dashed" : "bg-muted/45",
         )}
       >
         {prospects.map((p) => (
           <DraggableCard key={p.id} prospect={p} stageType={stage.type} />
         ))}
         {prospects.length === 0 && (
-          <div className="grid flex-1 place-items-center py-8 text-[11px] text-muted-foreground/70">Vide</div>
+          <div className="grid flex-1 place-items-center rounded-xl border-2 border-dashed border-border/70 py-8 text-[11px] font-medium text-muted-foreground/70">
+            Glisse une carte ici
+          </div>
         )}
         {isFirst && (
           <Link
             href="/prospects/nouveau"
-            className="flex items-center justify-center gap-1.5 rounded-md py-1.5 text-xs text-muted-foreground hover:bg-background hover:text-foreground"
+            className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-muted-foreground transition-colors hover:bg-card hover:text-primary"
           >
             <Plus className="size-3.5" />
             Ajouter
@@ -174,16 +204,16 @@ export function KanbanBoard({ prospects, stages }: { prospects: Prospect[]; stag
   return (
     <>
       <DndContext sensors={sensors} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setActiveId(null)}>
-        <div className="-mx-4 overflow-x-auto px-4 pb-4 md:-mx-8 md:px-8">
+        <div className="-mx-4 overflow-x-auto px-4 pb-4 md:-mx-10 md:px-10">
           <div className="flex min-h-[60vh] gap-3">
             {stages.map((s, i) => (
-              <Column key={s.key} stage={s} prospects={byStage.get(s.key) ?? []} isFirst={i === 0} />
+              <Column key={s.key} stage={s} prospects={byStage.get(s.key) ?? []} isFirst={i === 0} index={i} />
             ))}
           </div>
         </div>
         <DragOverlay dropAnimation={null}>
           {active ? (
-            <div className="w-[252px]">
+            <div className="w-[260px]">
               <ProspectCard
                 prospect={active}
                 stageType={stages.find((s) => s.key === active.stage)?.type ?? "open"}

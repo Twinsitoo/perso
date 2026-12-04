@@ -2,12 +2,12 @@
 
 Mini-CRM + dashboard de prospection pour l'agence d'automatisation IA RonyIA. **Accès direct, sans connexion.**
 
-- **Dashboard** : KPI (prospects, actifs, calls de la semaine, signés du mois, CA signé, CA potentiel, conversion), objectifs mensuels, graphiques par étape et par mois, « À faire aujourd'hui », derniers prospects
+- **Dashboard** : accueil du jour (priorités, objectif du mois en anneau), KPI colorés, ton équipe IA en un coup d'œil, entonnoir du pipeline, timeline « Aujourd'hui », CA sur 12 mois, derniers prospects
 - **Pipeline** : Kanban en glisser-déposer (souris et tactile), total € par colonne, raison demandée au passage en « Perdu »
 - **Prospects** : tableau avec recherche, filtres (étape, priorité, source, ville), tri par colonne, import / export CSV
 - **Fiche prospect** : toutes les infos, boutons Appeler / Email / LinkedIn, historique des interactions, modifier / supprimer / marquer comme perdu
 - **Agenda** : calendrier mensuel des relances et calls, retards en rouge
-- **Équipe** : un chef d'équipe IA fait le point chaque jour et répartit le travail entre les agents Prospection, Emails et Agenda ; il te laisse les appels et la validation des emails
+- **Agents** : le centre de commande animé. Atlas, l'agent mère, relié à ses agents par des tentacules ; un clic sur un agent ouvre son module (rôle, chiffres, mission du jour, bouton pour le lancer) ; plan du jour en dessous
 - **Prospection IA** : recherche des PME de ta zone par secteur et taille (registre officiel SIRENE), score de potentiel + idée d'automatisation + accroche rédigés par l'IA, recherche web des coordonnées publiques, ajout au pipeline en un clic
 - **Emails** : brouillons de premiers emails rédigés par l'IA, relus par toi, envoyés depuis ton Gmail
 - **Liste d'appels** (onglet Prospects) : nom, entreprise, téléphone cliquable, accroche et résultat de l'appel en un clic
@@ -53,13 +53,20 @@ Ensuite, chaque `git push` sur `main` redéploie automatiquement.
 
 ## Équipe d'agents IA
 
-Page **Équipe** → **Lancer ma journée** :
+Chaque agent a un nom. Ils sont déclarés dans `lib/agent/agents.ts` : pour en ajouter un, une entrée (nom, rôle, couleur, icône) et il apparaît dans l'onglet Agents.
 
-1. **Chef d'équipe** : il lit la situation (pipeline, objectifs du mois, prospects à appeler / à écrire, retards) et établit le plan du jour, avec une tâche par agent.
-2. **Agent Agenda** : il programme une relance pour chaque prospect en cours qui n'en a pas et nettoie les prospects signés ou perdus. Il tourne aussi tout seul à chaque ouverture de l'app.
-3. **Agent Prospection** : si la réserve de prospects est trop basse, il cherche des PME dans un de tes secteurs ciblés, les fait noter par l'IA et ajoute les meilleures (score ≥ 55). Puis il cherche leurs coordonnées sur le web.
-4. **Agent Emails** : il rédige le premier email des prospects qui ont un email **mais pas de téléphone**.
-5. **Toi** : la **liste d'appels** (onglet Prospects) pour ceux qui ont un téléphone, et la **validation des emails** (onglet Emails).
+| Agent | Rôle | Ce qu'il fait |
+|---|---|---|
+| **Atlas** | Agent mère | Lit la situation (pipeline, objectifs, appels, emails, retards), écrit le briefing et distribue les tâches du jour |
+| **Scout** | Prospection | Cherche les PME de ta zone (registre SIRENE), les note de 0 à 100, propose l'automatisation et l'accroche |
+| **Lynx** | Coordonnées | Recherche web : site, standard, email de contact, LinkedIn (infos pro publiques uniquement) |
+| **Plume** | Emails | Rédige le premier email des prospects qui ont un email **mais pas de téléphone** ; tu valides, ça part de ton Gmail |
+| **Chrono** | Agenda | Programme les relances, les rappels et les RDV ; tourne tout seul à chaque ouverture de l'app |
+| **Toi** | Appels & closing | La liste d'appels (onglet Prospects) et la validation des emails |
+
+Tous les agents IA utilisent Claude (modèle `claude-opus-5-5` par défaut, variable `ANTHROPIC_MODEL` pour changer). Chrono n'utilise pas d'IA : ses règles sont fixes (tableau ci-dessous).
+
+Page **Agents** → **Lancer ma journée** : Atlas établit le plan, puis Chrono met l'agenda à jour, Scout prospecte si la réserve est basse (ajoute les entreprises de score ≥ 55), Lynx cherche leurs coordonnées et Plume prépare les emails.
 
 Mises à jour automatiques de l'agenda :
 
@@ -108,7 +115,7 @@ Ordre de grandeur : quelques centimes pour analyser une page de 25 entreprises o
 ## Structure
 
 ```
-app/(app)/                    Pages (dashboard, pipeline, prospects, agenda, paramètres)
+app/(app)/                    Pages (dashboard, agents, pipeline, prospects, prospection, emails, agenda, paramètres)
 components/views/             Vues des pages (lisent les données locales)
 components/                   UI (shadcn/ui) et composants métier
 lib/store.ts                  Données locales + toutes les actions (prospects, interactions, réglages, sauvegarde)
@@ -116,6 +123,7 @@ lib/demo-data.ts              20 prospects de démo
 lib/stats.ts                  Calcul des KPI
 lib/csv.ts, lib/format.ts     Import/export CSV, formats fr-FR (heure de Paris)
 lib/validation.ts             Validation des formulaires
+lib/agent/agents.ts           Registre des agents (Atlas, Scout, Lynx, Plume, Chrono) : noms, rôles, couleurs
 lib/agent/                    Équipe d'agents : secteurs (codes NAF), appels Claude (chef, analyse, emails, recherche web),
                               envoi Gmail, files de travail, orchestration du plan du jour
 app/api/                      Routes serveur : entreprises, agent/chef, analyser, enrichir, emails, envoyer, statut

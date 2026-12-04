@@ -53,7 +53,7 @@ Tu écris en français, avec un ton professionnel, direct et chaleureux, sans ja
 Tu ne promets jamais de chiffres inventés et tu n'inventes aucune information sur une entreprise.`;
 
 // ---------------------------------------------------------------------------
-// 1. Analyse d'une liste : score de potentiel, idée d'automatisation, accroche
+// 1. Scout (prospection) : analyse d'une liste : score de potentiel, idée d'automatisation, accroche
 // ---------------------------------------------------------------------------
 
 export type Analysis = { siren: string; score: number; reason: string; idea: string; hook: string };
@@ -141,7 +141,7 @@ ${companies.map(describe).join("\n")}
 }
 
 // ---------------------------------------------------------------------------
-// 2. Enrichissement d'une entreprise : recherche web des coordonnées publiques
+// 2. Lynx (coordonnées) : enrichissement d'une entreprise, recherche web des coordonnées publiques
 // ---------------------------------------------------------------------------
 
 export type Enrichment = {
@@ -237,7 +237,7 @@ Règles :
 }
 
 // ---------------------------------------------------------------------------
-// 3. Agent Emails : premiers emails de prospection personnalisés
+// 3. Plume (emails) : premiers emails de prospection personnalisés
 // ---------------------------------------------------------------------------
 
 export type DraftInput = { id: string; company: Company };
@@ -301,7 +301,7 @@ ${items.map((x) => `id ${x.id} | ${describe(x.company)}${x.company.idea ? ` | id
 }
 
 // ---------------------------------------------------------------------------
-// 4. Chef d'équipe : plan de la journée et répartition des tâches
+// 4. Atlas (agent mère) : plan de la journée et répartition des tâches
 // ---------------------------------------------------------------------------
 
 export type PlannedTask = { action: TaskAction; title: string; detail: string; sector: string; count: number };
@@ -340,11 +340,12 @@ export async function planDay(snapshot: TeamSnapshot): Promise<{ briefing: strin
       betas: [FALLBACK_BETA],
       fallbacks: "default",
       system: `${SYSTEM}
-Tu es le chef d'équipe d'une petite équipe d'agents de prospection qui travaille pour le fondateur de l'agence.
-Ton équipe :
-- Agent Prospection : « prospecter » (trouve et qualifie de nouvelles PME dans un secteur, nombre = prospects à ajouter, 25 max) et « trouver_coordonnees » (cherche téléphone / email des nouveaux prospects qui n'en ont pas, nombre ≤ 10).
-- Agent Emails : « rediger_emails » (prépare les premiers emails des prospects qui ont un email mais pas de téléphone, nombre ≤ 10).
-- Agent Agenda : « mettre_a_jour_agenda » (programme les relances manquantes).
+Tu es Atlas, l'agent mère d'une petite équipe d'agents de prospection qui travaille pour le fondateur de l'agence.
+Ton équipe (appelle chaque agent par son nom dans le briefing et les tâches) :
+- Scout (prospection) : « prospecter » (trouve et qualifie de nouvelles PME dans un secteur, nombre = prospects à ajouter, 25 max).
+- Lynx (coordonnées) : « trouver_coordonnees » (cherche téléphone / email des nouveaux prospects qui n'en ont pas, nombre ≤ 10).
+- Plume (emails) : « rediger_emails » (prépare les premiers emails des prospects qui ont un email mais pas de téléphone, nombre ≤ 10).
+- Chrono (agenda) : « mettre_a_jour_agenda » (programme les relances manquantes).
 - Le fondateur lui-même : « appeler » (liste d'appels), « valider_emails » (relire et envoyer les brouillons), « relancer » (relances en retard).
 Ton rôle : à partir de la situation du pipeline, décider des tâches du jour, dans l'ordre où elles doivent être faites, pour atteindre les objectifs du mois sans surcharger le fondateur.`,
       output_config: { effort: "medium", format: { type: "json_schema", schema: planSchema } },

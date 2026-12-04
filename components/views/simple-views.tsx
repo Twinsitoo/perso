@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarCheck, Plus, Sparkles } from "lucide-react";
+import { CalendarCheck, CalendarDays, Columns3, Plus, Radar, Settings2, Trophy, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { runAgendaAgent } from "@/lib/store";
@@ -11,7 +11,7 @@ import { AgendaView } from "@/components/agenda/agenda-view";
 import { AgentView } from "@/components/agent/agent-view";
 import { EmailsView } from "@/components/agent/emails-view";
 import { CallList } from "@/components/agent/call-list";
-import { TeamView } from "@/components/agent/team-view";
+import { AgentsView } from "@/components/agent/agents-view";
 import { KanbanBoard } from "@/components/pipeline/kanban-board";
 import { ProspectForm } from "@/components/prospects/prospect-form";
 import { ProspectsTable } from "@/components/prospects/prospects-table";
@@ -25,23 +25,29 @@ export function PipelineView() {
         const openKeys = new Set(settings.stages.filter((s) => s.type === "open").map((s) => s.key));
         const open = prospects.filter((p) => openKeys.has(p.stage));
         const potential = open.reduce((s, p) => s + p.estimated_amount, 0);
+        const wonKey = settings.stages.find((s) => s.type === "won")?.key;
+        const won = prospects.filter((p) => p.stage === wonKey);
+        const weighted = open.length ? potential / open.length : 0;
         return (
           <div className="space-y-6">
             <PageHeader
+              icon={Columns3}
+              eyebrow="Ventes"
               title="Pipeline"
-              description={
-                <>
-                  {open.length} opportunités en cours · <span className="font-medium text-foreground">{formatEUR(potential)}</span> de
-                  CA potentiel. Glisse les cartes pour changer d&apos;étape.
-                </>
-              }
+              description="Glisse les cartes d'une étape à l'autre. Les relances en retard sont en rouge."
               actions={
-                <Link href="/prospects/nouveau" className={buttonVariants()}>
+                <Link href="/prospects/nouveau" className={buttonVariants({ variant: "brand" })}>
                   <Plus />
                   Nouveau prospect
                 </Link>
               }
             />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <MiniStat icon={Users} tone="bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300" label="Opportunités en cours" value={String(open.length)} />
+              <MiniStat icon={Wallet} tone="bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-300" label="CA potentiel" value={formatEUR(potential)} />
+              <MiniStat icon={Columns3} tone="bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300" label="Panier moyen en cours" value={formatEUR(weighted)} />
+              <MiniStat icon={Trophy} tone="bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300" label="Signés au total" value={`${won.length} · ${formatEUR(won.reduce((s, p) => s + p.estimated_amount, 0))}`} />
+            </div>
             <KanbanBoard prospects={prospects} stages={settings.stages} />
           </div>
         );
@@ -56,12 +62,14 @@ export function ProspectsView() {
       {(data) => (
         <div className="space-y-6">
           <PageHeader
+            icon={Users}
+            eyebrow="Ventes"
             title="Prospects"
-            description="Tous tes prospects, filtrables et exportables."
+            description={`${data.prospects.length} entreprise${data.prospects.length > 1 ? "s" : ""} dans ton fichier. Appelle, filtre, exporte.`}
             actions={
-              <Link href="/recherche" className={buttonVariants({ variant: "outline" })}>
-                <Sparkles />
-                Trouver des entreprises
+              <Link href="/recherche" className={buttonVariants({ variant: "brand" })}>
+                <Radar />
+                Trouver des entreprises avec Scout
               </Link>
             }
           />
@@ -121,8 +129,10 @@ export function AgendaPageView() {
       {({ settings, prospects }) => (
         <div className="space-y-6">
           <PageHeader
+            icon={CalendarDays}
+            eyebrow="Ventes"
             title="Agenda"
-            description="Tes relances et tes calls, mois par mois. Les retards sont en rouge. L'agent Agenda programme les relances automatiquement."
+            description="Tes relances et tes calls, mois par mois. Les retards sont en rouge. Chrono programme les relances automatiquement."
             actions={<AgendaAgentButton />}
           />
           <AgendaView prospects={prospects} stages={settings.stages} />
@@ -142,7 +152,7 @@ export function SettingsView() {
         const version = settings.updated_at;
         return (
           <div className="space-y-6">
-            <PageHeader title="Paramètres" description="Personnalise ton pipeline, tes sources et tes objectifs." />
+            <PageHeader icon={Settings2} title="Paramètres" description="Personnalise ton pipeline, tes objectifs et ton équipe d'agents." />
             <div className="grid gap-6 xl:grid-cols-2">
               <div className="space-y-6">
                 <StagesEditor key={`stages-${version}`} initial={settings.stages} counts={counts} />
@@ -178,17 +188,31 @@ function AgendaAgentButton() {
         const { scheduled, cleaned } = runAgendaAgent();
         toast.success(
           scheduled || cleaned
-            ? `Agenda mis à jour : ${scheduled} relance${scheduled > 1 ? "s" : ""} programmée${scheduled > 1 ? "s" : ""}${cleaned ? `, ${cleaned} nettoyée${cleaned > 1 ? "s" : ""}` : ""}`
+            ? `Chrono a mis l'agenda à jour : ${scheduled} relance${scheduled > 1 ? "s" : ""} programmée${scheduled > 1 ? "s" : ""}${cleaned ? `, ${cleaned} nettoyée${cleaned > 1 ? "s" : ""}` : ""}`
             : "L'agenda est déjà à jour",
         );
       }}
     >
       <CalendarCheck />
-      Mettre à jour l&apos;agenda
+      Lancer Chrono
     </Button>
   );
 }
 
-export function TeamPageView() {
-  return <WithData>{(data) => <TeamView data={data} />}</WithData>;
+export function AgentsPageView() {
+  return <WithData>{(data) => <AgentsView data={data} />}</WithData>;
+}
+
+function MiniStat({ icon: Icon, tone, label, value }: { icon: React.ElementType; tone: string; label: string; value: string }) {
+  return (
+    <div className="animate-fade-up flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-soft">
+      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}>
+        <Icon className="size-5" />
+      </span>
+      <div className="min-w-0">
+        <p className="truncate text-[11px] font-medium text-muted-foreground">{label}</p>
+        <p className="truncate text-base font-extrabold tabular-nums">{value}</p>
+      </div>
+    </div>
+  );
 }

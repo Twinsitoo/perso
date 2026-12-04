@@ -14,12 +14,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { Label } from "@/components/ui/label";
 import { callQueue } from "@/lib/agent/queues";
 import { addBusinessDaysYMD, formatDate, formatTime, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
 import { CALL_OUTCOMES, logCall, type AppData, type CallOutcome } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import type { Prospect } from "@/types/database";
+
+const OUTCOME_TONE: Record<CallOutcome, string> = {
+  no_answer: "bg-muted text-muted-foreground hover:bg-muted/80",
+  talked: "bg-sky-100 text-sky-700 hover:bg-sky-200 dark:bg-sky-500/20 dark:text-sky-300",
+  callback: "bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-200",
+  meeting: "bg-emerald-500 text-white hover:bg-emerald-600",
+  not_interested: "bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300",
+};
 
 function hookOf(p: Prospect) {
   return p.needs?.split("\n").find((l) => l.startsWith("Accroche : "))?.slice(11) ?? null;
@@ -50,68 +59,98 @@ export function CallList({ data }: { data: AppData }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border bg-card">
+    <section className="animate-fade-up overflow-hidden rounded-3xl border bg-card shadow-soft">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left hover:bg-accent/40"
+        className="flex w-full items-center justify-between gap-3 bg-gradient-to-r from-amber-50 via-orange-50 to-transparent px-5 py-4 text-left dark:from-amber-500/10 dark:via-orange-500/5"
       >
-        <span className="flex items-center gap-2 text-sm font-semibold">
-          <Phone className="size-4 text-primary" />
-          À appeler aujourd&apos;hui
-          <span className="font-normal text-muted-foreground">· {queue.length}</span>
+        <span className="flex items-center gap-3">
+          <span className="relative grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lift">
+            <Phone className="size-5" />
+            <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold ring-2 ring-card tabular-nums">
+              {queue.length}
+            </span>
+          </span>
+          <span>
+            <span className="block text-[15px] font-bold">À appeler aujourd&apos;hui</span>
+            <span className="block text-xs text-muted-foreground">Atlas t&apos;a gardé ceux qui ont un numéro. Note le résultat : Chrono met l&apos;agenda à jour.</span>
+          </span>
         </span>
-        <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", open && "rotate-180")} />
+        <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
       </button>
 
       {open && (
-        <div className="border-t">
+        <div className="grid gap-3 border-t p-4 sm:grid-cols-2 xl:grid-cols-3">
           {queue.slice(0, 30).map((p, i) => {
             const hook = hookOf(p);
+            const reason = reasonOf(p);
+            const late = reason.includes("retard");
             return (
-              <div key={p.id} className={cn("grid gap-3 px-5 py-3.5 lg:grid-cols-[1.2fr_auto_1.6fr] lg:items-center", i > 0 && "border-t")}>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    {p.priority === "haute" && <span className="size-1.5 shrink-0 rounded-full bg-primary" title="Priorité haute" />}
-                    <Link href={`/prospects/${p.id}`} className="truncate text-sm font-medium hover:underline">
+              <div
+                key={p.id}
+                className="animate-fade-up lift flex flex-col gap-3 rounded-2xl border bg-background/60 p-4"
+                style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}
+              >
+                <div className="flex items-start gap-3">
+                  <InitialsAvatar name={p.company} className="size-11 rounded-2xl text-sm" />
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/prospects/${p.id}`} className="block truncate text-[15px] font-bold hover:text-primary">
                       {p.contact_name ?? p.company}
                     </Link>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {[p.contact_name ? p.company : null, p.job_title, p.city].filter(Boolean).join(" · ")}
+                    </p>
                   </div>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {[p.contact_name ? p.company : null, p.job_title, p.city].filter(Boolean).join(" · ")}
-                  </p>
-                  <p className={cn("mt-0.5 text-[11px]", reasonOf(p).includes("retard") ? "text-primary" : "text-muted-foreground")}>
-                    {reasonOf(p)}
-                  </p>
+                  {p.priority === "haute" && (
+                    <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-500/20 dark:text-red-300">
+                      Prioritaire
+                    </span>
+                  )}
                 </div>
 
                 <a
-                  href={`tel:${p.phone!.replace(/[^\d+]/g, "")}`}
-                  className="inline-flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-semibold tabular-nums hover:border-primary/50 hover:text-primary"
+                  href={`tel:${p.phone!.replace(/[^d+]/g, "")}`}
+                  className="flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-white shadow-[0_8px_20px_-8px_oklch(0.7_0.18_55/80%)] transition-transform hover:-translate-y-0.5"
                 >
-                  <Phone className="size-3.5" />
-                  {p.phone}
+                  <span className="text-lg font-extrabold tracking-wide tabular-nums">{p.phone}</span>
+                  <span className="grid size-8 place-items-center rounded-full bg-white/25">
+                    <Phone className="size-4" />
+                  </span>
                 </a>
 
-                <div className="min-w-0 space-y-2">
-                  {hook && <p className="line-clamp-2 text-xs text-muted-foreground" title={hook}>« {hook} »</p>}
-                  <div className="flex flex-wrap gap-1.5">
-                    {CALL_OUTCOMES.map((o) => (
-                      <Button
-                        key={o.key}
-                        variant="outline"
-                        size="xs"
-                        onClick={() => {
-                          if (o.key === "callback" || o.key === "meeting") {
-                            setWhen(`${addBusinessDaysYMD(todayYMD(), o.key === "meeting" ? 2 : 1)}T10:00`);
-                            setDateFor({ prospect: p, outcome: o.key });
-                          } else record(p, o.key);
-                        }}
-                      >
-                        {o.label}
-                      </Button>
-                    ))}
-                  </div>
+                <span
+                  className={cn(
+                    "w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                    late ? "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {reason}
+                </span>
+
+                {hook && (
+                  <p className="line-clamp-3 rounded-xl bg-violet-50 px-3 py-2 text-xs text-violet-900 dark:bg-violet-500/10 dark:text-violet-200" title={hook}>
+                    <span className="font-bold">Accroche de Scout · </span>
+                    {hook}
+                  </p>
+                )}
+
+                <div className="mt-auto flex flex-wrap gap-1.5 border-t pt-3">
+                  {CALL_OUTCOMES.map((o) => (
+                    <button
+                      key={o.key}
+                      type="button"
+                      className={cn("rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all hover:-translate-y-0.5", OUTCOME_TONE[o.key])}
+                      onClick={() => {
+                        if (o.key === "callback" || o.key === "meeting") {
+                          setWhen(`${addBusinessDaysYMD(todayYMD(), o.key === "meeting" ? 2 : 1)}T10:00`);
+                          setDateFor({ prospect: p, outcome: o.key });
+                        } else record(p, o.key);
+                      }}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
                 </div>
               </div>
             );
@@ -147,6 +186,6 @@ export function CallList({ data }: { data: AppData }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </section>
   );
 }
