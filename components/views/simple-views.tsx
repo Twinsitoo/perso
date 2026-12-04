@@ -1,12 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Plus, Sparkles } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
+import { CalendarCheck, Plus, Sparkles } from "lucide-react";
+import { toast } from "sonner";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { runAgendaAgent } from "@/lib/store";
 import { PageHeader } from "@/components/layout/page-header";
 import { WithData } from "@/components/layout/app-shell";
 import { AgendaView } from "@/components/agenda/agenda-view";
 import { AgentView } from "@/components/agent/agent-view";
+import { EmailsView } from "@/components/agent/emails-view";
+import { CallList } from "@/components/agent/call-list";
+import { TeamView } from "@/components/agent/team-view";
 import { KanbanBoard } from "@/components/pipeline/kanban-board";
 import { ProspectForm } from "@/components/prospects/prospect-form";
 import { ProspectsTable } from "@/components/prospects/prospects-table";
@@ -48,7 +53,7 @@ export function PipelineView() {
 export function ProspectsView() {
   return (
     <WithData>
-      {({ settings, prospects }) => (
+      {(data) => (
         <div className="space-y-6">
           <PageHeader
             title="Prospects"
@@ -60,7 +65,8 @@ export function ProspectsView() {
               </Link>
             }
           />
-          <ProspectsTable prospects={prospects} settings={settings} />
+          <CallList data={data} />
+          <ProspectsTable prospects={data.prospects} settings={data.settings} />
         </div>
       )}
     </WithData>
@@ -114,7 +120,11 @@ export function AgendaPageView() {
     <WithData>
       {({ settings, prospects }) => (
         <div className="space-y-6">
-          <PageHeader title="Agenda" description="Tes relances et tes calls, mois par mois. Les retards sont en rouge." />
+          <PageHeader
+            title="Agenda"
+            description="Tes relances et tes calls, mois par mois. Les retards sont en rouge. L'agent Agenda programme les relances automatiquement."
+            actions={<AgendaAgentButton />}
+          />
           <AgendaView prospects={prospects} stages={settings.stages} />
         </div>
       )}
@@ -154,4 +164,31 @@ export function SettingsView() {
 
 export function AgentPageView() {
   return <WithData>{({ settings, prospects }) => <AgentView settings={settings} prospects={prospects} />}</WithData>;
+}
+
+export function EmailsPageView() {
+  return <WithData>{(data) => <EmailsView data={data} />}</WithData>;
+}
+
+function AgendaAgentButton() {
+  return (
+    <Button
+      variant="outline"
+      onClick={() => {
+        const { scheduled, cleaned } = runAgendaAgent();
+        toast.success(
+          scheduled || cleaned
+            ? `Agenda mis à jour : ${scheduled} relance${scheduled > 1 ? "s" : ""} programmée${scheduled > 1 ? "s" : ""}${cleaned ? `, ${cleaned} nettoyée${cleaned > 1 ? "s" : ""}` : ""}`
+            : "L'agenda est déjà à jour",
+        );
+      }}
+    >
+      <CalendarCheck />
+      Mettre à jour l&apos;agenda
+    </Button>
+  );
+}
+
+export function TeamPageView() {
+  return <WithData>{(data) => <TeamView data={data} />}</WithData>;
 }

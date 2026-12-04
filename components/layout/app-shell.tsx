@@ -1,13 +1,22 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { todayYMD } from "@/lib/format";
-import { useAppData, type AppData } from "@/lib/store";
+import { runAgendaAgent, useAppData, type AppData } from "@/lib/store";
 import { MobileNav } from "./mobile-nav";
 import { Sidebar } from "./sidebar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const data = useAppData();
+  const loaded = data !== null;
+  const agendaDone = useRef(false);
+  // Agent Agenda : remet l'agenda à jour à chaque ouverture de l'app
+  useEffect(() => {
+    if (!loaded || agendaDone.current) return;
+    agendaDone.current = true;
+    runAgendaAgent();
+  }, [loaded]);
   let overdue = 0;
   if (data) {
     const today = todayYMD();

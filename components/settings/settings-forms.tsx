@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_OFFER } from "@/lib/agent/types";
+import { SECTORS } from "@/lib/agent/sectors";
 import { NativeSelect } from "@/components/ui/native-select";
 import { DEFAULT_SOURCES, DEFAULT_STAGES, STAGE_COLORS, stageColor } from "@/lib/constants";
 import {
@@ -312,12 +313,16 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
   const [postalCode, setPostalCode] = useState(initial.postal_code);
   const [offer, setOffer] = useState(initial.offer);
   const [code, setCode] = useState(initial.access_code);
+  const [sectors, setSectors] = useState<string[]>(initial.sectors);
+  const [dailyLeads, setDailyLeads] = useState(String(initial.daily_leads));
+  const [senderName, setSenderName] = useState(initial.sender_name);
+  const [signature, setSignature] = useState(initial.signature);
   const { pending, run } = useAction();
   return (
     <Card id="agent" className="scroll-mt-6">
       <CardHeader>
-        <CardTitle>Agent de prospection</CardTitle>
-        <CardDescription>Zone par défaut de la recherche d&apos;entreprises et contexte donné à l&apos;IA.</CardDescription>
+        <CardTitle>Équipe d&apos;agents IA</CardTitle>
+        <CardDescription>Zone, secteurs, rythme de prospection et identité des emails.</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -329,7 +334,18 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
               const cp = postalCode.trim();
               if (dep && !/^(d{2}|2A|2B|97d)$/.test(dep)) return { ok: false, error: "Département invalide (ex. 69, 2A, 974)." };
               if (cp && !/^d{5}$/.test(cp)) return { ok: false, error: "Code postal invalide (5 chiffres)." };
-              return saveAgentSettings({ departement: dep, postal_code: cp, offer: offer.trim() || DEFAULT_OFFER, access_code: code.trim() });
+              const leads = Math.round(Number(dailyLeads));
+              if (!Number.isFinite(leads) || leads < 1 || leads > 25) return { ok: false, error: "Prospects par jour : entre 1 et 25." };
+              return saveAgentSettings({
+                departement: dep,
+                postal_code: cp,
+                offer: offer.trim() || DEFAULT_OFFER,
+                access_code: code.trim(),
+                sectors,
+                daily_leads: leads,
+                sender_name: senderName.trim(),
+                signature: signature.trim(),
+              });
             }, "Réglages de l'agent enregistrés");
           }}
         >
@@ -342,6 +358,49 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
               <Label htmlFor="agent-cp">Code postal (facultatif)</Label>
               <Input id="agent-cp" placeholder="ex. 69003" inputMode="numeric" maxLength={5} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} />
             </div>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Secteurs ciblés par le chef d&apos;équipe</p>
+            <div className="flex flex-wrap gap-1.5">
+              {SECTORS.map((sec) => {
+                const on = sectors.includes(sec.key);
+                return (
+                  <button
+                    key={sec.key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setSectors(on ? sectors.filter((k) => k !== sec.key) : [...sectors, sec.key])}
+                    className={cn(
+                      "rounded-md border px-2 py-1 text-xs transition-colors",
+                      on ? "border-foreground/40 bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/60",
+                    )}
+                  >
+                    {sec.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">Aucun sélectionné = tous les secteurs.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="agent-leads">Nouveaux prospects par jour</Label>
+              <Input id="agent-leads" type="number" min={1} max={25} value={dailyLeads} onChange={(e) => setDailyLeads(e.target.value)} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="agent-sender">Nom de l&apos;expéditeur</Label>
+              <Input id="agent-sender" placeholder="ex. Rony · RonyIA" value={senderName} onChange={(e) => setSenderName(e.target.value)} />
+            </div>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="agent-signature">Signature des emails</Label>
+            <Textarea
+              id="agent-signature"
+              rows={3}
+              placeholder={"Cordialement,\nRony — RonyIA, automatisation IA pour PME\n06 …"}
+              value={signature}
+              onChange={(e) => setSignature(e.target.value)}
+            />
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="agent-offer">Ce que tu vends</Label>

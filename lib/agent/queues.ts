@@ -1,0 +1,80 @@
+import { todayYMD, toYMD } from "@/lib/format";
+import type { AppData } from "@/lib/store";
+import type { Company } from "@/lib/agent/types";
+import type { Prospect } from "@/types/database";
+
+/**
+ * Files de travail de l'équipe d'agents, calculées à partir des données du pipeline :
+ * - à appeler : prospects avec téléphone (nouveaux ou relance due) ;
+ * - à contacter par email : nouveaux prospects avec email mais sans téléphone ;
+ * - coordonnées manquantes : nouveaux prospects sans téléphone ni email.
+ */
+const PRIORITY = { haute: 0, moyenne: 1, basse: 2 } as const;
+
+function openKeys(data: AppData) {
+  return new Set(data.settings.stages.filter((s) => s.type === "open").map((s) => s.key));
+}
+
+function firstStage(data: AppData) {
+  return data.settings.stages.find((s) => s.type === "open")?.key;
+}
+
+function calledToday(data: AppData) {
+  const today = todayYMD();
+  return new Set(data.interactions.filter((i) => i.type === "call" && toYMD(i.occurred_at) === today).map((i) => i.prospect_id));
+}
+
+const byPriority = (a: Prospect, b: Prospect) => PRIORITY[a.priority] - PRIORITY[b.priority] || b.created_at.localeCompare(a.created_at);
+
+export function callQueue(data: AppData): Prospect[] {
+  const open = openKeys(data);
+  const first = firstStage(data);
+  const today = todayYMD();
+  const done = calledToday(data);
+  const emailed = new Set(data.drafts.filter((x) => x.status === "sent").map((x) => x.prospect_id));
+  return data.prospects
+    .filter((p) => open.has(p.stage) && p.phone && !done.has(p.id))
+    .filter((p) => {
+      const callDue = p.next_call_at && toYMD(p.next_call_at) <= today;
+      const followDue = p.next_follow_up && p.next_follow_up <= today;
+      const fresh = p.stage === first && !p.next_follow_up && !emailed.has(p.id);
+      return callDue || followDue || fresh;
+    })
+    .sort(byPriority);
+}
+
+export function emailQueue(data: AppData): Prospect[] {
+  const first = firstStage(data);
+  const handled = new Set(data.drafts.map((x) => x.prospect_id));
+  return data.prospects.filter((p) => p.stage === first && p.email && !p.phone && !handled.has(p.id)).sort(byPriority);
+}
+
+export function missingContacts(data: AppData): Prospect[] {
+  const first = firstStage(data);
+  return data.prospects.filter((p) => p.stage === first && !p.email && !p.phone && !p.website).sort(byPriority);
+}
+
+/** Reconstruit une fiche entreprise à partir d'un prospect (pour les appels IA). */
+export function prospectToCompany(p: Prospect): Company {
+  return {
+    siren: p.siren ?? p.id,
+    name: p.company,
+    naf: null,
+    activity: p.sector,
+    address: null,
+    postal_code: null,
+    city: p.city,
+    headcount: null,
+    created_on: null,
+    leader: p.contact_name ? { name: p.contact_name, role: p.job_title } : null,
+    revenue: null,
+    revenue_year: null,
+    website: p.website,
+    phone: p.phone,
+    email: p.email,
+    linkedin_url: p.linkedin_url,
+    summary: p.needs?.split("\n").find((l) => l.startsWith("Activité : "))?.slice(11) ?? null,
+    hook: p.needs?.split("\n").find((l) => l.startsWith("Accroche : "))?.slice(11) ?? null,
+    idea: p.needs?.split("\n").find((l) => l.startsWith("Idée d'automatisation : "))?.slice(24) ?? null,
+  };
+}

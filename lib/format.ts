@@ -37,6 +37,19 @@ export function addDaysYMD(ymd: string, n: number) {
   return dt.toISOString().slice(0, 10);
 }
 
+/** Ajoute n jours ouvrés (lundi-vendredi) à une date AAAA-MM-JJ. */
+export function addBusinessDaysYMD(ymd: string, n: number) {
+  let d = ymd;
+  let left = n;
+  while (left > 0) {
+    d = addDaysYMD(d, 1);
+    const [y, m, day] = d.split("-").map(Number);
+    const dow = new Date(Date.UTC(y, m - 1, day)).getUTCDay();
+    if (dow !== 0 && dow !== 6) left--;
+  }
+  return d;
+}
+
 /** Lundi et dimanche (AAAA-MM-JJ) de la semaine contenant ymd. */
 export function weekRangeYMD(ymd: string) {
   const [y, m, d] = ymd.split("-").map(Number);

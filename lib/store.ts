@@ -4,7 +4,8 @@ import { useSyncExternalStore } from "react";
 import { DEFAULT_SOURCES, DEFAULT_STAGES } from "@/lib/constants";
 import { buildDemoData } from "@/lib/demo-data";
 import { prospectSchema, type ProspectInput } from "@/lib/validation";
-import { DEFAULT_AGENT_SETTINGS, type AgentSettings, type Company } from "@/lib/agent/types";
+import { DEFAULT_AGENT_SETTINGS, type AgentSettings, type Company, type EmailDraft, type TeamPlan, type TeamTask } from "@/lib/agent/types";
+import { addBusinessDaysYMD, todayYMD } from "@/lib/format";
 import type { Interaction, InteractionType, Prospect, Settings, Stage } from "@/types/database";
 
 /**
@@ -16,6 +17,10 @@ export type AppData = {
   prospects: Prospect[];
   interactions: Interaction[];
   settings: Settings;
+  /** Brouillons d'emails préparés par l'agent Emails. */
+  drafts: EmailDraft[];
+  /** Plan du jour du chef d'équipe. */
+  plan: TeamPlan | null;
 };
 
 const STORAGE_KEY = "ronyia:data:v1";
@@ -33,21 +38,27 @@ function defaultSettings(): Settings {
 
 function freshData(withDemo: boolean): AppData {
   const demo = withDemo ? buildDemoData() : { prospects: [], interactions: [] };
-  return { version: DATA_VERSION, ...demo, settings: defaultSettings() };
+  return { version: DATA_VERSION, ...demo, settings: defaultSettings(), drafts: [], plan: null };
 }
 
-/** v2 : l'app démarre vide ; les données de démo chargées automatiquement en v1 sont retirées. */
-const DATA_VERSION = 2;
+/**
+ * v2 : l'app démarre vide ; les données de démo chargées automatiquement en v1 sont retirées.
+ * v3 : brouillons d'emails et plan du chef d'équipe.
+ */
+const DATA_VERSION = 3;
 
 function migrate(data: AppData): AppData {
-  if (data.version >= DATA_VERSION) return data;
-  const demoIds = new Set(data.prospects.filter((p) => p.is_demo).map((p) => p.id));
-  return {
-    ...data,
-    version: DATA_VERSION,
-    prospects: data.prospects.filter((p) => !p.is_demo),
-    interactions: data.interactions.filter((i) => !demoIds.has(i.prospect_id)),
-  };
+  if (data.version >= DATA_VERSION && Array.isArray(data.drafts)) return data;
+  let d = data;
+  if (d.version < 2) {
+    const demoIds = new Set(d.prospects.filter((p) => p.is_demo).map((p) => p.id));
+    d = {
+      ...d,
+      prospects: d.prospects.filter((p) => !p.is_demo),
+      interactions: d.interactions.filter((i) => !demoIds.has(i.prospect_id)),
+    };
+  }
+  return { ...d, version: DATA_VERSION, drafts: Array.isArray(d.drafts) ? d.drafts : [], plan: d.plan ?? null };
 }
 
 function isAppData(v: unknown): v is AppData {
@@ -115,6 +126,11 @@ function update(fn: (d: AppData) => AppData) {
   state = fn(current);
   persist(state);
   listeners.forEach((l) => l());
+}
+
+/** Lecture ponctuelle des données (pour les agents qui enchaînent plusieurs actions). */
+export function getData(): AppData | null {
+  return getSnapshot();
 }
 
 /** Données courantes ; null pendant le rendu serveur / avant le chargement dans le navigateur. */
@@ -197,6 +213,7 @@ export function deleteProspect(id: string) {
     ...d,
     prospects: d.prospects.filter((p) => p.id !== id),
     interactions: d.interactions.filter((i) => i.prospect_id !== id),
+    drafts: d.drafts.filter((x) => x.prospect_id !== id),
   }));
 }
 
@@ -410,6 +427,172 @@ export function addCompaniesAsProspects(companies: Company[]): Result<{ count: n
   return { ok: true, value: { count, duplicates } };
 }
 
+// ---------------------------------------------------------------------------
+// Équipe d'agents : emails, appels, agenda, plan du chef
+// ---------------------------------------------------------------------------
+
+function openStages(stages: Stage[]) {
+  return stages.filter((s) => s.type === "open");
+}
+
+/** Étape suivante après un premier contact (« Contacté » par défaut). */
+function contactedStage(stages: Stage[]) {
+  const open = openStages(stages);
+  return stages.find((s) => s.key === "contacte")?.key ?? open[1]?.key ?? open[0]?.key ?? stages[0].key;
+}
+
+function patchProspect(d: AppData, id: string, fn: (p: Prospect) => Prospect): Prospect[] {
+  return d.prospects.map((p) => (p.id === id ? applyStageRules({ ...fn(p), updated_at: nowISO() }, d.settings.stages) : p));
+}
+
+function newInteraction(prospectId: string, type: InteractionType, notes: string): Interaction {
+  const now = nowISO();
+  return { id: crypto.randomUUID(), user_id: "local", prospect_id: prospectId, type, occurred_at: now, notes, created_at: now };
+}
+
+/** Enregistre les brouillons (remplace un brouillon non envoyé du même prospect). */
+export function addDrafts(list: { prospect_id: string; to: string; subject: string; body: string }[]) {
+  update((d) => {
+    const ids = new Set(list.map((x) => x.prospect_id));
+    const now = nowISO();
+    const created: EmailDraft[] = list.map((x) => ({ id: crypto.randomUUID(), ...x, status: "draft", created_at: now, sent_at: null }));
+    return { ...d, drafts: [...created, ...d.drafts.filter((x) => !(x.status === "draft" && ids.has(x.prospect_id)))] };
+  });
+}
+
+export function updateDraft(id: string, patch: Partial<Pick<EmailDraft, "to" | "subject" | "body">>) {
+  update((d) => ({ ...d, drafts: d.drafts.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
+}
+
+export function deleteDraft(id: string) {
+  update((d) => ({ ...d, drafts: d.drafts.filter((x) => x.id !== id) }));
+}
+
+/** Après l'envoi : historique, passage en « Contacté » et relance programmée dans 3 jours ouvrés (agent Agenda). */
+export function markDraftSent(id: string) {
+  update((d) => {
+    const draft = d.drafts.find((x) => x.id === id);
+    if (!draft) return d;
+    const followUp = addBusinessDaysYMD(todayYMD(), 3);
+    const first = openStages(d.settings.stages)[0]?.key;
+    return {
+      ...d,
+      drafts: d.drafts.map((x) => (x.id === id ? { ...x, status: "sent", sent_at: nowISO() } : x)),
+      interactions: [newInteraction(draft.prospect_id, "email", `Email envoyé : « ${draft.subject} »`), ...d.interactions],
+      prospects: patchProspect(d, draft.prospect_id, (p) => ({
+        ...p,
+        email: p.email ?? draft.to,
+        stage: p.stage === first ? contactedStage(d.settings.stages) : p.stage,
+        next_follow_up: followUp,
+      })),
+    };
+  });
+}
+
+export type CallOutcome = "no_answer" | "talked" | "callback" | "meeting" | "not_interested";
+
+export const CALL_OUTCOMES: { key: CallOutcome; label: string }[] = [
+  { key: "no_answer", label: "Pas de réponse" },
+  { key: "talked", label: "Échange, à relancer" },
+  { key: "callback", label: "À rappeler" },
+  { key: "meeting", label: "RDV fixé" },
+  { key: "not_interested", label: "Pas intéressé" },
+];
+
+/**
+ * Résultat d'un appel : historique + mise à jour automatique de l'étape et de l'agenda.
+ * `at` (ISO) est obligatoire pour « À rappeler » et « RDV fixé ».
+ */
+export function logCall(prospectId: string, outcome: CallOutcome, opts: { at?: string | null; notes?: string } = {}): Result {
+  if ((outcome === "callback" || outcome === "meeting") && !opts.at) return { ok: false, error: "Choisis une date." };
+  const label = CALL_OUTCOMES.find((o) => o.key === outcome)!.label;
+  update((d) => {
+    const today = todayYMD();
+    const stages = d.settings.stages;
+    const lost = stages.find((s) => s.type === "lost")?.key;
+    const meetingStage = stages.find((s) => s.key === "call")?.key ?? contactedStage(stages);
+    return {
+      ...d,
+      interactions: [newInteraction(prospectId, "call", [label, opts.notes?.trim()].filter(Boolean).join(" — ")), ...d.interactions],
+      prospects: patchProspect(d, prospectId, (p) => {
+        switch (outcome) {
+          case "no_answer":
+            return { ...p, next_follow_up: addBusinessDaysYMD(today, 1) };
+          case "talked":
+            return { ...p, stage: p.stage === openStages(stages)[0]?.key ? contactedStage(stages) : p.stage, next_follow_up: addBusinessDaysYMD(today, 5) };
+          case "callback":
+            return { ...p, stage: p.stage === openStages(stages)[0]?.key ? contactedStage(stages) : p.stage, next_call_at: opts.at!, next_follow_up: null };
+          case "meeting":
+            return { ...p, stage: meetingStage, next_call_at: opts.at!, next_follow_up: null };
+          case "not_interested":
+            return { ...p, stage: lost ?? p.stage, lost_reason: "Pas intéressé", next_follow_up: null, next_call_at: null };
+        }
+      }),
+    };
+  });
+  return { ok: true, value: undefined };
+}
+
+/**
+ * Agent Agenda : programme une relance pour chaque prospect en cours qui n'en a pas,
+ * et nettoie l'agenda des prospects signés ou perdus. Renvoie le nombre de changements.
+ */
+export function runAgendaAgent(): { scheduled: number; cleaned: number } {
+  let scheduled = 0;
+  let cleaned = 0;
+  update((d) => {
+    const today = todayYMD();
+    const nowIso = nowISO();
+    const first = openStages(d.settings.stages)[0]?.key;
+    const type = new Map(d.settings.stages.map((s) => [s.key, s.type]));
+    const prospects = d.prospects.map((p) => {
+      const t = type.get(p.stage) ?? "open";
+      if (t !== "open") {
+        if (p.next_follow_up || p.next_call_at) {
+          cleaned++;
+          return { ...p, next_follow_up: null, next_call_at: null, updated_at: nowIso };
+        }
+        return p;
+      }
+      const hasCall = p.next_call_at && p.next_call_at > nowIso;
+      if (p.stage !== first && !p.next_follow_up && !hasCall) {
+        scheduled++;
+        return { ...p, next_follow_up: addBusinessDaysYMD(today, 3), updated_at: nowIso };
+      }
+      return p;
+    });
+    return scheduled || cleaned ? { ...d, prospects } : d;
+  });
+  return { scheduled, cleaned };
+}
+
+/** Coordonnées trouvées par l'agent (ne remplace jamais une valeur déjà saisie). */
+export function applyEnrichment(
+  prospectId: string,
+  e: { website?: string | null; phone?: string | null; email?: string | null; linkedin_url?: string | null; summary?: string | null },
+) {
+  update((d) => ({
+    ...d,
+    prospects: patchProspect(d, prospectId, (p) => ({
+      ...p,
+      website: p.website ?? e.website ?? null,
+      phone: p.phone ?? e.phone ?? null,
+      email: p.email ?? e.email ?? null,
+      linkedin_url: p.linkedin_url ?? e.linkedin_url ?? null,
+      needs:
+        e.summary && !p.needs?.includes("Activité : ") ? [p.needs, `Activité : ${e.summary}`].filter(Boolean).join("\n") : p.needs,
+    })),
+  }));
+}
+
+export function savePlan(plan: TeamPlan | null) {
+  update((d) => ({ ...d, plan }));
+}
+
+export function updateTask(id: string, patch: Partial<TeamTask>) {
+  update((d) => (d.plan ? { ...d, plan: { ...d.plan, tasks: d.plan.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) } } : d));
+}
+
 export function loadDemoData(): Result<number> {
   const demo = buildDemoData();
   let already = false;
@@ -457,7 +640,7 @@ export async function restoreBackup(file: File): Promise<Result> {
     const parsed = JSON.parse(await file.text());
     if (!isAppData(parsed)) return { ok: false, error: "Ce fichier n'est pas une sauvegarde RonyIA." };
     // Une sauvegarde est restaurée telle quelle (démo incluse si elle en contenait).
-    update(() => ({ ...parsed, version: DATA_VERSION }));
+    update(() => migrate({ ...parsed, version: Math.max(2, Number(parsed.version) || 2) }));
     return { ok: true, value: undefined, message: `${parsed.prospects.length} prospects restaurés` };
   } catch {
     return { ok: false, error: "Fichier illisible." };

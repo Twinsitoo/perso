@@ -44,6 +44,12 @@ export type AgentSettings = {
   offer: string;
   /** Code d'accès aux fonctions IA (protège la clé API sur l'app publique). */
   access_code: string;
+  /** Nom affiché comme expéditeur des emails. */
+  sender_name: string;
+  /** Signature ajoutée à la fin des emails. */
+  signature: string;
+  /** Nombre de nouveaux prospects que le chef vise chaque jour. */
+  daily_leads: number;
 };
 
 export const DEFAULT_OFFER =
@@ -56,4 +62,87 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   sizes: ["tpe", "petite"],
   offer: DEFAULT_OFFER,
   access_code: "",
+  sender_name: "",
+  signature: "",
+  daily_leads: 10,
+};
+
+// ---------------------------------------------------------------------------
+// Équipe d'agents : brouillons d'emails, plan du chef d'équipe
+// ---------------------------------------------------------------------------
+
+export type EmailDraft = {
+  id: string;
+  prospect_id: string;
+  to: string;
+  subject: string;
+  body: string;
+  status: "draft" | "sent";
+  created_at: string;
+  sent_at: string | null;
+};
+
+export type AgentKey = "chef" | "prospection" | "emails" | "appels" | "agenda";
+
+export type TaskAction =
+  | "prospecter"
+  | "trouver_coordonnees"
+  | "rediger_emails"
+  | "mettre_a_jour_agenda"
+  | "appeler"
+  | "valider_emails"
+  | "relancer";
+
+/** Actions exécutées par les agents ; les autres sont pour toi. */
+export const AUTO_ACTIONS: TaskAction[] = ["prospecter", "trouver_coordonnees", "rediger_emails", "mettre_a_jour_agenda"];
+
+export const ACTION_AGENT: Record<TaskAction, AgentKey> = {
+  prospecter: "prospection",
+  trouver_coordonnees: "prospection",
+  rediger_emails: "emails",
+  mettre_a_jour_agenda: "agenda",
+  appeler: "appels",
+  valider_emails: "emails",
+  relancer: "appels",
+};
+
+/** Situation du pipeline envoyée au chef d'équipe. */
+export type TeamSnapshot = {
+  date: string;
+  weekday: string;
+  zone: string;
+  offer: string;
+  daily_leads: number;
+  sectors: { key: string; label: string; in_pipeline: number }[];
+  pipeline: { stage: string; count: number }[];
+  to_call: number;
+  to_email: number;
+  missing_contacts: number;
+  drafts_waiting: number;
+  overdue_follow_ups: number;
+  added_last_7_days: number;
+  emails_sent_last_7_days: number;
+  calls_last_7_days: number;
+  month: { deals: number; deals_goal: number; revenue: number; revenue_goal: number };
+};
+
+export type TeamTask = {
+  id: string;
+  action: TaskAction;
+  sector: string | null;
+  count: number;
+  agent: AgentKey;
+  title: string;
+  detail: string;
+  /** Tâche exécutée par un agent (auto) ou à faire par toi (manuel). */
+  auto: boolean;
+  status: "todo" | "running" | "done" | "error";
+  result: string | null;
+};
+
+export type TeamPlan = {
+  date: string;
+  briefing: string;
+  tasks: TeamTask[];
+  created_at: string;
 };

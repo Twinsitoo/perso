@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Columns3, LayoutDashboard, Settings, Sparkles, Users } from "lucide-react";
+import { CalendarDays, Columns3, Crown, LayoutDashboard, Mail, Settings, Sparkles, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 
 export const NAV_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/equipe", label: "Équipe", icon: Crown },
   { href: "/pipeline", label: "Pipeline", icon: Columns3 },
   { href: "/prospects", label: "Prospects", icon: Users },
-  { href: "/recherche", label: "Agent IA", icon: Sparkles },
+  { href: "/recherche", label: "Prospection IA", icon: Sparkles },
+  { href: "/emails", label: "Emails", icon: Mail },
   { href: "/agenda", label: "Agenda", icon: CalendarDays },
   { href: "/parametres", label: "Paramètres", icon: Settings },
 ];

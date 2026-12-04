@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { LinkedinIcon } from "@/components/ui/linkedin-icon";
 import { PageHeader } from "@/components/layout/page-header";
+import { postJSON } from "@/lib/agent/client";
 import { SECTORS, SIZES } from "@/lib/agent/sectors";
 import type { Company, SearchResponse } from "@/lib/agent/types";
 import { formatEUR } from "@/lib/format";
@@ -52,17 +53,6 @@ function writeSaved(s: Saved) {
   } catch {
     // stockage indisponible : les résultats restent affichés jusqu'au changement de page
   }
-}
-
-async function postJSON<T>(url: string, body: unknown, code: string): Promise<T> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "x-agent-code": code },
-    body: JSON.stringify(body),
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error ?? "Erreur inattendue.");
-  return json as T;
 }
 
 export function AgentView({ settings, prospects }: { settings: Settings; prospects: Prospect[] }) {
