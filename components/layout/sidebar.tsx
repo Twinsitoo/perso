@@ -115,12 +115,12 @@ export function SidebarFooter({ onNavigate }: { onNavigate?: () => void }) {
         href={cloud ? "/parametres#cloud" : "/parametres#sauvegarde"}
         onClick={onNavigate}
         className={cn("flex items-center gap-1.5 truncate px-3 text-[11px] text-muted-foreground hover:text-foreground", trouble && "text-amber-600 dark:text-amber-300")}
-        title={cloud ? "Données dans ta base Supabase, partagées avec n8n." : "Données enregistrées dans ce navigateur. Sauvegarde dans Paramètres."}
+        title={cloud ? "Données dans ta base Supabase, partagées entre tes appareils et les agents." : "Données enregistrées dans ce navigateur. Sauvegarde dans Paramètres."}
       >
         {cloud ? (
           <>
             {trouble ? <CloudOff className="size-3" /> : <Cloud className="size-3" />}
-            {trouble ? "Synchro en pause" : "Base partagée · n8n"}
+            {trouble ? "Synchro en pause" : "Base partagée · Supabase"}
           </>
         ) : (
           "Données locales · Sauvegarde"
