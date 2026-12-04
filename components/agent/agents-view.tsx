@@ -27,7 +27,7 @@ const POSITIONS: Record<string, { x: number; y: number }> = {
   coordonnees: { x: 835, y: 120 },
   emails: { x: 150, y: 430 },
   agenda: { x: 850, y: 430 },
-  appels: { x: 500, y: 520 },
+  appels: { x: 500, y: 535 },
 };
 
 /** Tentacule : courbe de Bézier du centre vers l'agent, avec une ondulation perpendiculaire. */
@@ -199,7 +199,7 @@ export function AgentsView({ data }: { data: AppData }) {
       )}
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <Hub team={team} stats={stats} selected={selected} onSelect={setSelected} busy={busy !== null || working > 0} autoLabel={autopilotOn ? (working ? `Pilote auto · ${working} au travail` : "Pilote auto · en veille") : null} />
+        <Hub team={team} stats={stats} workers={autopilotOn ? auto.workers : null} selected={selected} onSelect={setSelected} busy={busy !== null || working > 0} autoLabel={autopilotOn ? (working ? `Pilote auto · ${working} au travail` : "Pilote auto · en veille") : null} />
         <AgentPanel
           key={profile.key}
           profile={profile}
@@ -228,11 +228,131 @@ export function AgentsView({ data }: { data: AppData }) {
   );
 }
 
-/* ---------- Le hub : agent mère + tentacules ---------- */
+/* ---------- Avatar d'agent : sphère lumineuse à sa couleur ---------- */
+
+export function AgentOrb({ profile, size, className }: { profile: AgentProfile; size: number | string; className?: string }) {
+  const Icon = profile.icon;
+  const hex = profile.color.hex;
+  return (
+    <span
+      className={cn("relative grid shrink-0 place-items-center rounded-full text-white", className)}
+      style={{
+        width: size,
+        height: size,
+        background: `radial-gradient(circle at 32% 26%, color-mix(in oklab, ${hex} 40%, white) 0%, ${hex} 48%, color-mix(in oklab, ${hex} 62%, black) 100%)`,
+        boxShadow: `0 8px 22px -8px ${hex}, inset 0 1px 1px rgb(255 255 255 / 45%), inset 0 -3px 8px rgb(0 0 0 / 18%)`,
+      }}
+    >
+      <span aria-hidden className="absolute inset-x-[20%] top-[7%] h-[32%] rounded-full bg-gradient-to-b from-white/45 to-white/0" />
+      <Icon className="relative size-[46%] drop-shadow-[0_1px_1px_rgb(0_0_0/25%)]" strokeWidth={2.2} />
+    </span>
+  );
+}
+
+/* ---------- Le hub : salle de commande, Atlas au centre ---------- */
+
+type NodeTone = { dot: string; label: string; ping?: boolean };
+
+function nodeTone(key: AgentKey, st: AgentStat, worker: WorkerState | null): NodeTone {
+  if (st.state === "working" || worker?.status === "working") return { dot: "bg-sky-400", label: "Au travail", ping: true };
+  if (key === "appels") return Number(st.value) > 0 ? { dot: "bg-amber-400", label: "À toi de jouer", ping: true } : { dot: "bg-white/40", label: "Rien à faire" };
+  if (worker) {
+    if (worker.status === "blocked") return { dot: "bg-amber-400", label: "Bloqué" };
+    if (worker.status === "error") return { dot: "bg-red-400", label: "Erreur" };
+    if (worker.status === "paused" || worker.status === "off") return { dot: "bg-white/40", label: worker.status === "paused" ? "En pause" : "Coupé" };
+    return { dot: "bg-emerald-400", label: "En veille" };
+  }
+  if (st.state === "done") return { dot: "bg-emerald-400", label: "Terminé" };
+  return { dot: "bg-white/40", label: "Prêt" };
+}
+
+function NodeCard({ a, st, tone, active }: { a: AgentProfile; st: AgentStat; tone: NodeTone; active: boolean }) {
+  return (
+    <span
+      className={cn(
+        "relative flex flex-col gap-3 rounded-2xl border p-3.5 pt-4 text-left backdrop-blur-md transition-all duration-300",
+        "group-hover:-translate-y-0.5 group-hover:bg-white/[0.11] group-focus-visible:ring-2 group-focus-visible:ring-white/60",
+        active ? "bg-white/[0.12]" : "border-white/10 bg-white/[0.06]",
+      )}
+      style={
+        active
+          ? { borderColor: `${a.color.hex}aa`, boxShadow: `0 0 0 1px ${a.color.hex}55, 0 20px 50px -14px ${a.color.hex}` }
+          : { boxShadow: "0 16px 40px -18px rgb(0 0 0 / 80%)" }
+      }
+    >
+      <span aria-hidden className="absolute inset-x-5 -top-px h-px" style={{ background: `linear-gradient(90deg, transparent, ${a.color.hex}, transparent)` }} />
+      <span className="flex items-center gap-2.5">
+        <AgentOrb profile={a} size={38} />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] leading-tight font-bold text-white">{a.name}</span>
+          <span className="block truncate text-[11px] text-white/60">{a.role}</span>
+        </span>
+      </span>
+      <span className="flex items-baseline gap-1.5">
+        <span className="text-[24px] leading-none font-extrabold text-white tabular-nums">{st.value}</span>
+        <span className="min-w-0 truncate text-[11px] text-white/55">{st.label}</span>
+      </span>
+      <span className="absolute -top-2.5 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[oklch(0.2_0.03_270)] px-2 py-0.5 text-[9px] font-semibold tracking-wide text-white/80 uppercase shadow-sm">
+        <span className="relative flex size-1.5">
+          {tone.ping && <span className={cn("absolute inset-0 animate-ping rounded-full", tone.dot)} />}
+          <span className={cn("relative size-1.5 rounded-full", tone.dot)} />
+        </span>
+        {tone.label}
+      </span>
+    </span>
+  );
+}
+
+function AtlasCore({ stat, active, selected }: { stat: AgentStat; active: boolean; selected: boolean }) {
+  const ring = "clamp(118px, 24cqw, 196px)";
+  const orb = "clamp(84px, 16cqw, 132px)";
+  return (
+    <span className="flex flex-col items-center gap-2.5">
+      <span className="relative grid place-items-center" style={{ width: ring, height: ring }}>
+        <span className="animate-pulse-ring absolute rounded-full bg-orange-400/30" style={{ width: orb, height: orb }} />
+        <span className="animate-pulse-ring absolute rounded-full bg-amber-300/25 [animation-delay:1.2s]" style={{ width: orb, height: orb }} />
+        {/* anneau arc-en-ciel : une teinte par agent */}
+        <span
+          aria-hidden
+          className="animate-spin-slower absolute inset-0 rounded-full opacity-80"
+          style={{
+            background: "conic-gradient(from 0deg, #fb923c00, #fb923c, #8b5cf6, #0ea5e9, #10b981, #f43f5e, #f59e0b, #fb923c00)",
+            WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px))",
+            mask: "radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px))",
+          }}
+        />
+        <span aria-hidden className="absolute inset-[9%] rounded-full border border-dashed border-white/15" />
+        <span
+          className={cn("relative grid place-items-center rounded-full text-white transition-transform duration-300 group-hover:scale-105", selected && "scale-105")}
+          style={{
+            width: orb,
+            height: orb,
+            background: "radial-gradient(circle at 32% 24%, #fed7aa 0%, #fb923c 42%, #ea580c 78%, #9a3412 100%)",
+            boxShadow: `0 0 0 ${selected ? 4 : 0}px rgb(251 146 60 / 35%), 0 0 60px -6px rgb(251 146 60 / 75%), inset 0 2px 2px rgb(255 255 255 / 45%), inset 0 -10px 24px rgb(124 45 18 / 45%)`,
+          }}
+        >
+          <span aria-hidden className="absolute inset-x-[22%] top-[7%] h-[30%] rounded-full bg-gradient-to-b from-white/50 to-white/0" />
+          <span className="relative flex flex-col items-center">
+            <CHIEF.icon className={cn("size-[clamp(20px,4cqw,32px)] drop-shadow", active && "animate-bounce")} />
+            <span className="mt-0.5 text-[clamp(13px,2.2cqw,18px)] leading-none font-extrabold tracking-tight drop-shadow">Atlas</span>
+          </span>
+        </span>
+      </span>
+      <span className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.07] px-3 py-1 text-[11px] whitespace-nowrap text-white/75 backdrop-blur-md">
+        <span className="font-semibold text-orange-300">Agent mère</span>
+        <span className="text-white/30">·</span>
+        <span className="tabular-nums">
+          {stat.value} {stat.label}
+        </span>
+      </span>
+    </span>
+  );
+}
 
 function Hub({
   team,
   stats,
+  workers,
   selected,
   onSelect,
   busy,
@@ -240,6 +360,7 @@ function Hub({
 }: {
   team: AgentProfile[];
   stats: Record<string, AgentStat>;
+  workers: Record<AutoAgent, WorkerState> | null;
   selected: AgentKey;
   onSelect: (k: AgentKey) => void;
   busy: boolean;
@@ -248,26 +369,47 @@ function Hub({
   const reduced = useReducedMotion();
   const chiefStat = stats.chef;
   const chiefActive = busy || chiefStat.state === "working";
+  const workerOf = (k: AgentKey) => (workers && isAuto(k) ? workers[k] : null);
 
   return (
-    <section className="relative overflow-hidden rounded-3xl border bg-card shadow-soft">
-      <div className="bg-dots absolute inset-0 opacity-70" aria-hidden />
-      <div
-        aria-hidden
-        className="absolute inset-0 bg-[radial-gradient(45%_55%_at_50%_45%,oklch(0.9_0.09_60/45%),transparent)] dark:bg-[radial-gradient(45%_55%_at_50%_45%,oklch(0.45_0.12_50/30%),transparent)]"
-      />
+    <section className="scene-night relative isolate overflow-hidden rounded-3xl border border-white/10 text-white shadow-lift [container-type:inline-size]">
+      {/* Décor : aurores aux couleurs des agents, étoiles, sol quadrillé */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
+        {team.map((a, i) => {
+          const pos = POSITIONS[a.key];
+          return (
+            <span
+              key={a.key}
+              className="animate-aurora absolute size-[42%] rounded-full opacity-[0.28] mix-blend-screen blur-3xl"
+              style={{ left: `${(pos.x / W) * 100 - 21}%`, top: `${(pos.y / H) * 100 - 30}%`, background: a.color.hex, animationDelay: `${-i * 3}s` }}
+            />
+          );
+        })}
+        <span className="animate-aurora absolute top-[10%] left-[30%] size-[40%] rounded-full bg-orange-500 opacity-30 mix-blend-screen blur-3xl [animation-delay:-7s]" />
+        <div className="scene-stars animate-twinkle absolute inset-0" />
+        <div className="scene-stars animate-twinkle absolute inset-0 rotate-180 [animation-delay:-3s]" />
+        <div className="absolute inset-x-[-25%] bottom-0 h-[55%]">
+          <div className="scene-floor size-full" />
+        </div>
+        <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_50%_45%,transparent,oklch(0.12_0.03_270/70%))]" />
+      </div>
+
       <div className="relative flex items-center justify-between px-5 pt-4">
-        <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Centre de commande</p>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">
+        <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] text-white/60 uppercase">
+          <span className="h-px w-5 bg-gradient-to-r from-transparent to-orange-400" />
+          Centre de commande
+        </p>
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-md">
           <span className="relative flex size-1.5">
-            <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500" />
-            <span className="relative size-1.5 rounded-full bg-emerald-500" />
+            <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400" />
+            <span className="relative size-1.5 rounded-full bg-emerald-400" />
           </span>
           {autoLabel ?? (busy ? "Équipe en action" : `${AGENTS.length + 1} agents prêts`)}
         </span>
       </div>
 
-      <div className="relative mx-auto aspect-[1000/620] w-full max-w-[1000px]">
+      {/* Grand écran : constellation */}
+      <div className="relative mx-auto hidden aspect-[1000/620] w-full max-w-[1100px] md:block">
         <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" aria-hidden>
           <defs>
             {team.map((a) => (
@@ -277,15 +419,12 @@ function Hub({
               </linearGradient>
             ))}
             <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="4" />
+              <feGaussianBlur stdDeviation="5" />
             </filter>
           </defs>
 
-          {/* Orbites autour d'Atlas */}
-          <g style={{ transformOrigin: `${CENTER.x}px ${CENTER.y}px` }} className="animate-spin-slow">
-            <circle cx={CENTER.x} cy={CENTER.y} r={118} fill="none" stroke={CHIEF.color.hex} strokeOpacity={0.25} strokeDasharray="2 10" strokeWidth={2} strokeLinecap="round" />
-          </g>
-          <circle cx={CENTER.x} cy={CENTER.y} r={160} fill="none" stroke={CHIEF.color.hex} strokeOpacity={0.08} strokeWidth={1} />
+          <circle cx={CENTER.x} cy={CENTER.y} r={175} fill="none" stroke="white" strokeOpacity={0.06} strokeWidth={1} />
+          <circle cx={CENTER.x} cy={CENTER.y} r={250} fill="none" stroke="white" strokeOpacity={0.035} strokeWidth={1} />
 
           {team.map((a, i) => {
             const pos = POSITIONS[a.key];
@@ -296,22 +435,19 @@ function Hub({
             const d2 = tentacle(pos, i % 2 ? -0.6 : 0.6);
             const dur = working ? 1.4 : 3 + i * 0.35;
             return (
-              <g key={a.key} opacity={active || working ? 1 : 0.8}>
-                {/* halo */}
-                <path d={d1} fill="none" stroke={a.color.hex} strokeOpacity={active ? 0.35 : 0.12} strokeWidth={active ? 14 : 10} strokeLinecap="round" filter="url(#glow)">
+              <g key={a.key} opacity={active || working ? 1 : 0.75}>
+                <path d={d1} fill="none" stroke={a.color.hex} strokeOpacity={active ? 0.55 : 0.3} strokeWidth={active ? 16 : 10} strokeLinecap="round" filter="url(#glow)">
                   {!reduced && <animate attributeName="d" dur={`${5 + i}s`} repeatCount="indefinite" values={`${d1};${d2};${d1}`} />}
                 </path>
-                {/* corps du tentacule */}
-                <path id={`tentacle-${a.key}`} d={d1} fill="none" stroke={`url(#grad-${a.key})`} strokeWidth={active ? 4.5 : 3.5} strokeLinecap="round">
+                <path id={`tentacle-${a.key}`} d={d1} fill="none" stroke={`url(#grad-${a.key})`} strokeWidth={active ? 3.5 : 2.5} strokeLinecap="round">
                   {!reduced && <animate attributeName="d" dur={`${5 + i}s`} repeatCount="indefinite" values={`${d1};${d2};${d1}`} />}
                 </path>
-                {/* flux */}
                 <path
                   d={d1}
                   fill="none"
                   stroke="white"
-                  strokeOpacity={0.85}
-                  strokeWidth={1.5}
+                  strokeOpacity={0.9}
+                  strokeWidth={1.25}
                   strokeDasharray="4 20"
                   strokeLinecap="round"
                   className={reduced ? undefined : "animate-dash"}
@@ -319,10 +455,9 @@ function Hub({
                 >
                   {!reduced && <animate attributeName="d" dur={`${5 + i}s`} repeatCount="indefinite" values={`${d1};${d2};${d1}`} />}
                 </path>
-                {/* particules : ordres d'Atlas vers l'agent */}
                 {!reduced &&
                   [0, 0.5].map((offset) => (
-                    <circle key={offset} r={working ? 5 : 4} fill={a.color.hex}>
+                    <circle key={offset} r={working ? 5 : 3.5} fill="white" style={{ filter: `drop-shadow(0 0 6px ${a.color.hex})` }}>
                       <animateMotion dur={`${dur}s`} begin={`${offset * dur}s`} repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear">
                         <mpath href={`#tentacle-${a.key}`} />
                       </animateMotion>
@@ -334,80 +469,50 @@ function Hub({
           })}
         </svg>
 
-        {/* Atlas, l'agent mère */}
         <button
           type="button"
           onClick={() => onSelect("chef")}
           className="group absolute -translate-x-1/2 -translate-y-1/2 outline-none"
           style={{ left: `${(CENTER.x / W) * 100}%`, top: `${(CENTER.y / H) * 100}%` }}
           aria-label="Atlas, agent mère"
+          aria-pressed={selected === "chef"}
         >
-          <span className="relative grid place-items-center">
-            <span className="animate-pulse-ring absolute size-[clamp(64px,13vw,128px)] rounded-full bg-orange-400/40" />
-            <span className="animate-pulse-ring absolute size-[clamp(64px,13vw,128px)] rounded-full bg-amber-300/40 [animation-delay:1.2s]" />
-            <span
-              className={cn(
-                "relative grid size-[clamp(64px,13vw,128px)] place-items-center rounded-full bg-brand text-white shadow-[0_18px_40px_-12px_oklch(0.7_0.17_50/75%)] ring-4 ring-white transition-transform group-hover:scale-105 dark:ring-card",
-                selected === "chef" && "ring-orange-200 dark:ring-orange-500/40",
-              )}
-            >
-              <span className="flex flex-col items-center">
-                <CHIEF.icon className={cn("size-[clamp(20px,3.4vw,34px)]", chiefActive && "animate-bounce")} />
-                <span className="mt-0.5 text-[clamp(11px,1.6vw,17px)] leading-none font-extrabold tracking-tight">Atlas</span>
-                <span className="mt-1 hidden text-[10px] font-medium opacity-85 sm:block">Agent mère</span>
-              </span>
-            </span>
-          </span>
+          <AtlasCore stat={chiefStat} active={chiefActive} selected={selected === "chef"} />
         </button>
 
-        {/* Les agents autour */}
         {team.map((a, i) => {
           const pos = POSITIONS[a.key];
           const st = stats[a.key];
-          const active = selected === a.key;
-          const Icon = a.icon;
           return (
             <button
               key={a.key}
               type="button"
               onClick={() => onSelect(a.key)}
               className="group absolute -translate-x-1/2 -translate-y-1/2 outline-none"
-              style={{ left: `${(pos.x / W) * 100}%`, top: `${(pos.y / H) * 100}%` }}
+              style={{ left: `${(pos.x / W) * 100}%`, top: `${(pos.y / H) * 100}%`, width: "clamp(132px, 24cqw, 200px)" }}
               aria-label={`${a.name}, ${a.role}`}
-              aria-pressed={active}
+              aria-pressed={selected === a.key}
             >
-              <span className="animate-float flex flex-col items-center gap-1.5" style={{ animationDelay: `${i * 0.6}s` }}>
-                <span
-                  className={cn(
-                    "relative grid size-[clamp(44px,7vw,68px)] place-items-center rounded-2xl bg-card shadow-lift ring-2 transition-all group-hover:scale-110 group-focus-visible:scale-110",
-                    a.color.ring,
-                    active && "scale-110 ring-4",
-                  )}
-                >
-                  <span className={cn("grid size-[78%] place-items-center rounded-xl", a.color.soft)}>
-                    <Icon className={cn("size-[clamp(18px,2.8vw,28px)]", a.color.text)} />
-                  </span>
-                  {st.state !== "idle" && (
-                    <span
-                      className={cn(
-                        "absolute -top-1 -right-1 grid size-5 place-items-center rounded-full text-white ring-2 ring-card",
-                        st.state === "working" ? "bg-sky-500" : "bg-emerald-500",
-                      )}
-                    >
-                      {st.state === "working" ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" strokeWidth={3} />}
-                    </span>
-                  )}
-                </span>
-                <span className="rounded-full bg-card/90 px-2.5 py-0.5 text-center shadow-soft backdrop-blur">
-                  <span className="block text-[clamp(11px,1.4vw,14px)] font-bold">{a.name}</span>
-                </span>
-                <span className={cn("hidden rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums sm:block", a.color.soft, a.color.text)}>
-                  {st.value} · {a.role}
-                </span>
+              <span className="animate-float block" style={{ animationDelay: `${i * 0.6}s` }}>
+                <NodeCard a={a} st={st} tone={nodeTone(a.key, st, workerOf(a.key))} active={selected === a.key} />
               </span>
             </button>
           );
         })}
+      </div>
+
+      {/* Petit écran : Atlas puis l'équipe en grille */}
+      <div className="relative space-y-4 p-4 md:hidden">
+        <button type="button" onClick={() => onSelect("chef")} className="group flex w-full justify-center outline-none [container-type:inline-size]" aria-label="Atlas, agent mère">
+          <AtlasCore stat={chiefStat} active={chiefActive} selected={selected === "chef"} />
+        </button>
+        <div className="grid grid-cols-2 gap-3">
+          {team.map((a, i) => (
+            <button key={a.key} type="button" onClick={() => onSelect(a.key)} className={cn("group outline-none", team.length % 2 === 1 && i === team.length - 1 && "col-span-2")} aria-pressed={selected === a.key}>
+              <NodeCard a={a} st={stats[a.key]} tone={nodeTone(a.key, stats[a.key], workerOf(a.key))} active={selected === a.key} />
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -437,7 +542,6 @@ function AgentPanel({
   paused: boolean;
 }) {
   const [working, setWorking] = useState(false);
-  const Icon = profile.icon;
   const missing = missingContacts(data);
 
   async function runLynx() {
@@ -518,14 +622,20 @@ function AgentPanel({
 
   return (
     <aside className="animate-fade-up flex flex-col overflow-hidden rounded-3xl border bg-card shadow-soft">
-      <div className={cn("relative px-5 pt-5 pb-4", profile.color.soft)}>
-        <div className="flex items-center gap-3">
-          <span className={cn("grid size-12 place-items-center rounded-2xl text-white shadow-lift", profile.key === "chef" ? "bg-brand" : profile.color.solid)}>
-            <Icon className="size-6" />
-          </span>
+      <div className="scene-night relative isolate overflow-hidden px-5 pt-5 pb-4 text-white">
+        <span
+          aria-hidden
+          className="animate-aurora absolute -top-1/2 -right-1/4 -z-10 size-[110%] rounded-full opacity-40 mix-blend-screen blur-3xl"
+          style={{ background: profile.color.hex }}
+        />
+        <div aria-hidden className="scene-stars animate-twinkle absolute inset-0 -z-10" />
+        <div className="flex items-center gap-3.5">
+          <AgentOrb profile={profile} size={56} />
           <div className="min-w-0">
-            <p className="text-lg leading-tight font-extrabold tracking-tight">{profile.name}</p>
-            <p className={cn("text-xs font-semibold", profile.color.text)}>{profile.role}</p>
+            <p className="text-xl leading-tight font-extrabold tracking-tight">{profile.name}</p>
+            <p className="text-xs font-semibold" style={{ color: `color-mix(in oklab, ${profile.color.hex} 55%, white)` }}>
+              {profile.role}
+            </p>
           </div>
           {stat.state !== "idle" && (
             <span
@@ -538,7 +648,7 @@ function AgentPanel({
             </span>
           )}
         </div>
-        <p className="mt-3 text-[13px] font-medium italic text-foreground/80">« {profile.tagline} »</p>
+        <p className="mt-3.5 text-[13px] font-medium text-white/75 italic">« {profile.tagline} »</p>
       </div>
 
       <div className="flex flex-1 flex-col gap-4 p-5">

@@ -193,6 +193,67 @@
   .animate-spin-slow {
     animation: spin 18s linear infinite;
   }
+  .animate-spin-slower {
+    animation: spin 40s linear infinite;
+  }
+  .animate-aurora {
+    animation: aurora 16s ease-in-out infinite alternate;
+  }
+  .animate-twinkle {
+    animation: twinkle 6s ease-in-out infinite alternate;
+  }
+  /* Salle de commande des agents : nuit profonde, étoiles, sol quadrillé */
+  .scene-night {
+    background:
+      radial-gradient(120% 80% at 50% 0%, oklch(0.32 0.06 280 / 60%), transparent 60%),
+      radial-gradient(90% 70% at 50% 110%, oklch(0.42 0.12 45 / 45%), transparent 60%),
+      linear-gradient(180deg, oklch(0.19 0.035 275), oklch(0.15 0.03 265) 55%, oklch(0.17 0.04 40));
+  }
+  .scene-stars {
+    background-image:
+      radial-gradient(1px 1px at 12% 18%, white, transparent),
+      radial-gradient(1px 1px at 27% 62%, white, transparent),
+      radial-gradient(1.5px 1.5px at 41% 12%, white, transparent),
+      radial-gradient(1px 1px at 58% 33%, white, transparent),
+      radial-gradient(1px 1px at 66% 74%, white, transparent),
+      radial-gradient(1.5px 1.5px at 79% 22%, white, transparent),
+      radial-gradient(1px 1px at 88% 56%, white, transparent),
+      radial-gradient(1px 1px at 7% 84%, white, transparent),
+      radial-gradient(1px 1px at 35% 88%, white, transparent),
+      radial-gradient(1px 1px at 93% 8%, white, transparent),
+      radial-gradient(1px 1px at 51% 52%, white, transparent),
+      radial-gradient(1.5px 1.5px at 19% 40%, white, transparent);
+    background-size: 100% 100%;
+  }
+  .scene-floor {
+    background-image:
+      linear-gradient(oklch(1 0 0 / 9%) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(1 0 0 / 9%) 1px, transparent 1px);
+    background-size: 56px 56px;
+    transform: perspective(520px) rotateX(62deg);
+    transform-origin: 50% 100%;
+    mask-image: linear-gradient(to top, black 10%, transparent 85%);
+  }
+}
+
+@keyframes aurora {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, -6%, 0) scale(1.12);
+  }
+  100% {
+    transform: translate3d(-5%, 4%, 0) scale(0.95);
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.9;
+  }
 }
 
 @keyframes fade-up {
@@ -235,7 +296,10 @@
   .animate-float,
   .animate-pulse-ring,
   .animate-dash,
-  .animate-spin-slow {
+  .animate-spin-slow,
+  .animate-spin-slower,
+  .animate-aurora,
+  .animate-twinkle {
     animation: none;
   }
 }
