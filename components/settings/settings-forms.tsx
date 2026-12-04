@@ -333,8 +333,8 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
             run(() => {
               const dep = departement.trim().toUpperCase();
               const cp = postalCode.trim();
-              if (dep && !/^(d{2}|2A|2B|97d)$/.test(dep)) return { ok: false, error: "Département invalide (ex. 69, 2A, 974)." };
-              if (cp && !/^d{5}$/.test(cp)) return { ok: false, error: "Code postal invalide (5 chiffres)." };
+              if (dep && !/^(\d{2}|2A|2B|97\d)$/.test(dep)) return { ok: false, error: "Département invalide (ex. 69, 2A, 974)." };
+              if (cp && !/^\d{5}$/.test(cp)) return { ok: false, error: "Code postal invalide (5 chiffres)." };
               const leads = Math.round(Number(dailyLeads));
               if (!Number.isFinite(leads) || leads < 1 || leads > 25) return { ok: false, error: "Prospects par jour : entre 1 et 25." };
               return saveAgentSettings({

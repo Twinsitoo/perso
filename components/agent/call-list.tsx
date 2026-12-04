@@ -122,7 +122,7 @@ export function CallList({ data }: { data: AppData }) {
                 </div>
 
                 <a
-                  href={`tel:${p.phone!.replace(/[^d+]/g, "")}`}
+                  href={`tel:${p.phone!.replace(/[^\d+]/g, "")}`}
                   className="flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-white shadow-[0_8px_20px_-8px_oklch(0.7_0.18_55/80%)] transition-transform hover:-translate-y-0.5"
                 >
                   <span className="text-lg font-extrabold tracking-wide tabular-nums">{p.phone}</span>
