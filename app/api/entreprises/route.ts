@@ -1,133 +1,16 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { HEADCOUNT_LABELS, SIZES, sectorByKey, sectorLabelForNaf } from "@/lib/agent/sectors";
-import { aiEnabled } from "@/lib/agent/claude";
-import type { Company, SearchResponse } from "@/lib/agent/types";
+import { searchCompanies } from "@/lib/server/sirene";
 
-/**
- * Recherche d'entreprises actives via l'API officielle et gratuite « Recherche d'entreprises »
- * (https://recherche-entreprises.api.gouv.fr, données SIRENE / RNE).
- * Les entreprises opposées à la prospection commerciale sont écartées.
- */
-const API = "https://recherche-entreprises.api.gouv.fr/search";
-
-type ApiEtablissement = {
-  adresse?: string | null;
-  code_postal?: string | null;
-  libelle_commune?: string | null;
-  departement?: string | null;
-  etat_administratif?: string | null;
-};
-
-type ApiResult = {
-  siren: string;
-  nom_complet: string;
-  activite_principale?: string | null;
-  date_creation?: string | null;
-  tranche_effectif_salarie?: string | null;
-  opposition_diffusion_commerciale?: boolean | null;
-  siege?: ApiEtablissement & { departement?: string | null };
-  matching_etablissements?: ApiEtablissement[];
-  dirigeants?: { type_dirigeant?: string; nom?: string; prenoms?: string; qualite?: string | null; denomination?: string }[];
-  finances?: Record<string, { ca?: number | null }> | null;
-};
-
-function titleCase(s: string) {
-  return s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
-}
-
-function toCompany(r: ApiResult, departement: string, postalCode: string): Company | null {
-  // Adresse : le siège s'il est dans la zone, sinon un établissement ouvert dans la zone.
-  const inZone = (e?: ApiEtablissement) =>
-    Boolean(e && (!postalCode || e.code_postal === postalCode) && (!departement || e.code_postal?.startsWith(departement) || e.departement === departement));
-  const site = inZone(r.siege)
-    ? r.siege
-    : r.matching_etablissements?.find((e) => e.etat_administratif === "A" && inZone(e));
-  if (!site) return null;
-
-  const person = r.dirigeants?.find((d) => d.type_dirigeant === "personne physique" && d.nom);
-  const years = Object.keys(r.finances ?? {}).sort();
-  const lastYear = years.at(-1) ?? null;
-  const revenue = lastYear ? (r.finances?.[lastYear]?.ca ?? null) : null;
-
-  return {
-    siren: r.siren,
-    name: titleCase(r.nom_complet),
-    naf: r.activite_principale ?? null,
-    activity: sectorLabelForNaf(r.activite_principale),
-    address: site.adresse ? titleCase(site.adresse) : null,
-    postal_code: site.code_postal ?? null,
-    city: site.libelle_commune ? titleCase(site.libelle_commune) : null,
-    headcount: r.tranche_effectif_salarie ? (HEADCOUNT_LABELS[r.tranche_effectif_salarie] ?? null) : null,
-    created_on: r.date_creation ?? null,
-    leader: person
-      ? { name: titleCase(`${person.prenoms?.split(" ")[0] ?? ""} ${person.nom}`.trim()), role: person.qualite ?? null }
-      : null,
-    revenue: typeof revenue === "number" ? revenue : null,
-    revenue_year: revenue === null ? null : lastYear,
-  };
-}
-
+/** Recherche d’entreprises dans le registre officiel (voir lib/server/sirene.ts). */
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
-  const departement = (sp.get("departement") ?? "").trim().toUpperCase();
-  const postalCode = (sp.get("code_postal") ?? "").trim();
-  const sector = sectorByKey(sp.get("secteur") ?? "");
-  const keyword = (sp.get("q") ?? "").trim().slice(0, 80);
-  const sizes = (sp.get("tailles") ?? "").split(",").filter(Boolean);
-  const page = Math.max(1, Math.min(40, Number(sp.get("page")) || 1));
-
-  if (!/^(\d{2}|2A|2B|97\d)$/.test(departement) && !/^\d{5}$/.test(postalCode)) {
-    return NextResponse.json({ error: "Indique un département (ex. 69) ou un code postal." }, { status: 400 });
-  }
-  if (!sector && !keyword) {
-    return NextResponse.json({ error: "Choisis un secteur ou saisis un mot-clé." }, { status: 400 });
-  }
-
-  const codes = SIZES.filter((s) => sizes.includes(s.key)).flatMap((s) => s.codes);
-  const params = new URLSearchParams({
-    etat_administratif: "A",
-    per_page: "25",
-    page: String(page),
-    minimal: "true",
-    include: "siege,dirigeants,finances,matching_etablissements",
-    tranche_effectif_salarie: (codes.length ? codes : SIZES.flatMap((s) => s.codes)).join(","),
+  const r = await searchCompanies({
+    departement: sp.get("departement") ?? "",
+    code_postal: sp.get("code_postal") ?? "",
+    secteur: sp.get("secteur") ?? "",
+    q: sp.get("q") ?? "",
+    tailles: (sp.get("tailles") ?? "").split(","),
+    page: Number(sp.get("page")) || 1,
   });
-  if (/^\d{5}$/.test(postalCode)) params.set("code_postal", postalCode);
-  else params.set("departement", departement);
-  if (sector?.naf) params.set("activite_principale", sector.naf.join(","));
-  if (sector?.section) params.set("section_activite_principale", sector.section);
-  if (keyword) params.set("q", keyword);
-
-  let json: { results: ApiResult[]; total_results: number; total_pages: number; page: number };
-  try {
-    const res = await fetch(`${API}?${params}`, { headers: { Accept: "application/json" }, next: { revalidate: 3600 } });
-    if (res.status === 429) {
-      return NextResponse.json({ error: "Trop de recherches d'un coup, réessaie dans quelques secondes." }, { status: 429 });
-    }
-    if (!res.ok) throw new Error(String(res.status));
-    json = await res.json();
-  } catch {
-    return NextResponse.json({ error: "Le registre des entreprises ne répond pas, réessaie dans un instant." }, { status: 502 });
-  }
-
-  let excluded = 0;
-  const companies: Company[] = [];
-  for (const r of json.results ?? []) {
-    if (r.opposition_diffusion_commerciale) {
-      excluded++;
-      continue;
-    }
-    const c = toCompany(r, /^\d{5}$/.test(postalCode) ? "" : departement, postalCode);
-    if (c) companies.push(c);
-  }
-
-  const body: SearchResponse = {
-    companies,
-    total: json.total_results ?? 0,
-    page: json.page ?? page,
-    total_pages: Math.min(40, json.total_pages ?? 1),
-    excluded,
-    ai_enabled: aiEnabled(),
-  };
-  return NextResponse.json(body);
+  return r.ok ? NextResponse.json(r.body) : NextResponse.json({ error: r.error }, { status: r.status });
 }

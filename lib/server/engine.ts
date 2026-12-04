@@ -1,0 +1,381 @@
+import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, type Enrichment } from "@/lib/agent/claude";
+import { callQueue, emailQueue, missingContacts, prospectToCompany } from "@/lib/agent/queues";
+import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
+import type { AgentKey } from "@/lib/agent/types";
+import {
+  AGENT_SOURCE,
+  addCompaniesOp,
+  addDraftsOp,
+  agendaOp,
+  agentSettings,
+  applyEnrichmentOp,
+  buildSnapshot,
+  plural,
+  toPlan,
+  type AppData,
+} from "@/lib/core/data";
+import { todayYMD, toYMD } from "@/lib/format";
+import { loadData, mutate } from "@/lib/server/data";
+import { searchCompanies } from "@/lib/server/sirene";
+import { insert, patch, removeWhere, selectAll, upsert } from "@/lib/server/supabase";
+
+/**
+ * Moteur des agents côté serveur. n8n l'appelle sur un planning (toutes les 5 min) :
+ * chaque appel fait avancer UN agent s'il a du travail, même quand l'app est fermée.
+ * Les données vivent dans Supabase ; l'app les récupère toute seule.
+ */
+
+export type EngineAgent = "chef" | "agenda" | "prospection" | "coordonnees" | "emails";
+export const ENGINE_AGENTS: EngineAgent[] = ["chef", "agenda", "prospection", "coordonnees", "emails"];
+export const isEngineAgent = (v: unknown): v is EngineAgent => ENGINE_AGENTS.includes(v as EngineAgent);
+
+export type EngineStatus = "off" | "paused" | "idle" | "working" | "error" | "blocked";
+
+const LIMITS = { scoutRuns: 4, lynxPerDay: 40, plumePerDay: 40 };
+const COOLDOWN: Record<EngineAgent, number> = {
+  chef: 60 * 60_000,
+  agenda: 4 * 60_000,
+  prospection: 3 * 60_000,
+  coordonnees: 0,
+  emails: 0,
+};
+const ERROR_BACKOFF = 10 * 60_000;
+const LOCK_MS = 6 * 60_000;
+/** Temps de travail max par appel (la fonction Vercel s'arrête à 300 s). */
+const BUDGET_MS = 170_000;
+
+type Memory = {
+  day: string;
+  runs: number;
+  sectorIndex: number;
+  done: number;
+  tried: string[];
+  /** Secteurs qu'Atlas a confiés à Scout. */
+  hints?: { sector: string; count: number }[];
+};
+
+export type StateRow = {
+  agent: EngineAgent;
+  memory: Memory | null;
+  status: EngineStatus;
+  message: string;
+  last_run: string | null;
+  next_at: string | null;
+  locked_until: string | null;
+};
+
+export type RunResult = { agent: EngineAgent; ran: boolean; status: EngineStatus; message: string; created?: number };
+
+function freshMemory(prev?: Memory | null): Memory {
+  return { day: todayYMD(), runs: 0, sectorIndex: prev?.sectorIndex ?? 0, done: 0, tried: prev?.tried.slice(-500) ?? [], hints: [] };
+}
+
+function currentMemory(row: StateRow | undefined, agent: EngineAgent): Memory {
+  const m = row?.memory;
+  if (!m || !Array.isArray(m.tried)) return freshMemory();
+  if (m.day === todayYMD()) return m;
+  // Lynx garde la liste de ce qu'il a déjà tenté ; Plume repart de zéro chaque jour
+  return agent === "coordonnees" ? freshMemory(m) : { ...freshMemory(m), tried: [] };
+}
+
+async function readStates(): Promise<StateRow[]> {
+  return selectAll<StateRow>("engine_state", "select=*");
+}
+
+async function writeState(agent: EngineAgent, values: Partial<StateRow>) {
+  await patch("engine_state", `agent=eq.${agent}`, { ...values, updated_at: new Date().toISOString() });
+}
+
+async function log(agent: AgentKey, text: string, tone: "info" | "success" | "error") {
+  await insert("agent_log", [{ agent, text, tone }]);
+}
+
+/* ---------- Y a-t-il du travail ? ---------- */
+
+type Check = { work: true } | { work: false; message: string; status: EngineStatus };
+
+function check(agent: EngineAgent, data: AppData, m: Memory): Check {
+  const s = agentSettings(data.settings);
+  if (!s.autopilot && agent !== "agenda") return { work: false, status: "off", message: "Pilote automatique coupé" };
+  if (s.autopilot_paused.includes(agent)) return { work: false, status: "paused", message: "En pause" };
+  if (agent === "agenda") return { work: true };
+  if (!aiEnabled()) return { work: false, status: "blocked", message: "IA non configurée (ANTHROPIC_API_KEY)" };
+  const zone = Boolean(s.departement || s.postal_code);
+  const today = todayYMD();
+
+  switch (agent) {
+    case "chef":
+      if (!zone) return { work: false, status: "blocked", message: "Zone de prospection à renseigner" };
+      return data.plan?.date === today ? { work: false, status: "idle", message: "Plan du jour établi" } : { work: true };
+    case "prospection": {
+      if (!zone) return { work: false, status: "blocked", message: "Zone de prospection à renseigner" };
+      const added = data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today).length;
+      if (added >= s.daily_leads) return { work: false, status: "idle", message: `Objectif du jour atteint (${added})` };
+      if (m.runs >= LIMITS.scoutRuns) return { work: false, status: "idle", message: "Assez de recherches pour aujourd'hui" };
+      const reserve = callQueue(data).length + emailQueue(data).length + missingContacts(data).length;
+      if (reserve >= s.daily_leads * 2) return { work: false, status: "idle", message: `Réserve pleine (${reserve} à contacter)` };
+      return { work: true };
+    }
+    case "coordonnees": {
+      if (m.done >= LIMITS.lynxPerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
+      return missingContacts(data).some((p) => !m.tried.includes(p.id))
+        ? { work: true }
+        : { work: false, status: "idle", message: "Toutes les fiches sont à jour" };
+    }
+    case "emails": {
+      if (m.done >= LIMITS.plumePerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
+      return emailQueue(data).some((p) => !m.tried.includes(p.id))
+        ? { work: true }
+        : { work: false, status: "idle", message: "Aucun email à rédiger" };
+    }
+  }
+}
+
+/* ---------- Le travail ---------- */
+
+type Done = { text: string; created: number };
+
+async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory: () => Promise<void>): Promise<Done> {
+  const s = agentSettings(data.settings);
+  const started = Date.now();
+
+  switch (agent) {
+    case "agenda": {
+      const { scheduled, cleaned } = await mutate((d) => {
+        const r = agendaOp(d);
+        return { data: r.data, result: r };
+      });
+      return {
+        text: scheduled || cleaned ? `${plural(scheduled, "relance")} programmée${scheduled > 1 ? "s" : ""}${cleaned ? `, ${cleaned} nettoyée${cleaned > 1 ? "s" : ""}` : ""}` : "",
+        created: scheduled,
+      };
+    }
+
+    case "chef": {
+      const res = await planDay(
+        buildSnapshot(data, { to_call: callQueue(data).length, to_email: emailQueue(data).length, missing_contacts: missingContacts(data).length }),
+      );
+      const plan = toPlan(res, true);
+      await mutate((d) => ({ data: { ...d, plan }, result: null }));
+      m.hints = res.tasks.filter((t) => t.action === "prospecter" && t.sector).map((t) => ({ sector: t.sector, count: t.count }));
+      return { text: `Plan du jour prêt : ${plural(plan.tasks.length, "tâche")} pour toi`, created: plan.tasks.length };
+    }
+
+    case "prospection": {
+      const today = todayYMD();
+      const added = data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today).length;
+      const keys = s.sectors.length ? s.sectors : SECTORS.map((x) => x.key);
+      const chef = (await readStates()).find((r) => r.agent === "chef")?.memory;
+      const hint = chef?.day === today ? chef.hints?.[m.runs] : undefined;
+      const sectorKey = hint && keys.includes(hint.sector) ? hint.sector : keys[m.sectorIndex % keys.length];
+      const sector = sectorByKey(sectorKey) ?? SECTORS[0];
+      m.sectorIndex++;
+      m.runs++;
+      await saveMemory();
+
+      const search = await searchCompanies({
+        departement: s.departement,
+        code_postal: s.postal_code,
+        secteur: sector.key,
+        tailles: s.sizes,
+        page: 1 + Math.floor(Math.random() * 3),
+      });
+      if (!search.ok) throw new Error(search.error);
+      const companies = search.body.companies;
+      if (!companies.length) return { text: `Rien trouvé en ${sector.label}, je change de secteur`, created: 0 };
+
+      const analyses = await analyseCompanies(companies, s.offer);
+      const bySiren = new Map(analyses.map((a) => [a.siren, a]));
+      const best = companies
+        .map((c) => ({ ...c, ...(bySiren.get(c.siren) ?? {}) }))
+        .filter((c) => (c.score ?? 0) >= 55)
+        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+        .slice(0, Math.max(1, s.daily_leads - added));
+      const { count } = await mutate((d) => {
+        const r = addCompaniesOp(d, best);
+        return { data: r.data, result: r };
+      });
+      return {
+        text: count
+          ? `${plural(count, "prospect")} ajouté${count > 1 ? "s" : ""} (${sector.label}) : ${best
+              .slice(0, 3)
+              .map((c) => c.name)
+              .join(", ")}${count > 3 ? "…" : ""}`
+          : `Rien d'assez prometteur en ${sector.label}, je change de secteur`,
+        created: count,
+      };
+    }
+
+    case "coordonnees": {
+      let tried = 0;
+      let found = 0;
+      let current = data;
+      while (Date.now() - started < BUDGET_MS && m.done < LIMITS.lynxPerDay) {
+        const list = missingContacts(current)
+          .filter((p) => !m.tried.includes(p.id))
+          .slice(0, 4);
+        if (!list.length) break;
+        m.tried.push(...list.map((p) => p.id));
+        m.done += list.length;
+        tried += list.length;
+        await saveMemory();
+        const results: { id: string; e: Enrichment }[] = [];
+        const queue = [...list];
+        const worker = async () => {
+          for (let p = queue.shift(); p; p = queue.shift()) {
+            try {
+              results.push({ id: p.id, e: await enrichCompany(prospectToCompany(p)) });
+            } catch (e) {
+              if (!(e instanceof Error && e.message === "no-result")) console.error("lynx", p.company, e);
+            }
+          }
+        };
+        await Promise.all([worker(), worker()]);
+        found += results.filter((r) => r.e.phone || r.e.email).length;
+        await mutate((d) => ({ data: results.reduce((acc, r) => applyEnrichmentOp(acc, r.id, r.e), d), result: null }));
+        current = (await loadData()) ?? current;
+      }
+      return { text: tried ? `Coordonnées trouvées pour ${found} sur ${tried}` : "", created: found };
+    }
+
+    case "emails": {
+      let created = 0;
+      let current = data;
+      while (Date.now() - started < BUDGET_MS && m.done < LIMITS.plumePerDay) {
+        const list = emailQueue(current)
+          .filter((p) => p.email && !m.tried.includes(p.id))
+          .slice(0, 5);
+        if (!list.length) break;
+        m.tried.push(...list.map((p) => p.id));
+        m.done += list.length;
+        await saveMemory();
+        const emails = await draftEmails(
+          list.map((p) => ({ id: p.id, company: prospectToCompany(p) })),
+          s.offer,
+          s.sender_name,
+        );
+        const byId = new Map(list.map((p) => [p.id, p]));
+        const drafts = emails
+          .filter((e) => byId.has(e.id))
+          .map((e) => ({ prospect_id: e.id, to: byId.get(e.id)!.email!, subject: e.subject, body: e.body }));
+        await mutate((d) => ({ data: addDraftsOp(d, drafts), result: null }));
+        created += drafts.length;
+        current = (await loadData()) ?? current;
+      }
+      return { text: created ? `${plural(created, "brouillon")} prêt${created > 1 ? "s" : ""} à valider` : "", created };
+    }
+  }
+}
+
+/* ---------- Point d'entrée ---------- */
+
+async function ensureRows() {
+  await insert(
+    "engine_state",
+    ENGINE_AGENTS.map((agent) => ({ agent, status: "idle", message: "En attente" })),
+    { ignoreDuplicates: true },
+  );
+}
+
+/** Note le passage de n8n (l'app sait alors qu'elle n'a pas à prendre le relais). */
+export async function markTrigger(trigger: string) {
+  await upsert("app_state", [{ key: `trigger:${trigger}`, value: { at: new Date().toISOString() }, updated_at: new Date().toISOString() }], "key");
+}
+
+export async function runAgent(agent: EngineAgent, { force = false }: { force?: boolean } = {}): Promise<RunResult> {
+  await ensureRows();
+  const data = await loadData();
+  if (!data) return { agent, ran: false, status: "blocked", message: "Base vide : ouvre l'app une fois pour y envoyer tes données." };
+
+  const row = (await readStates()).find((r) => r.agent === agent);
+  const m = currentMemory(row, agent);
+  const now = Date.now();
+  const lockedUntil = row?.locked_until ? Date.parse(row.locked_until) : 0;
+  if (lockedUntil > now) return { agent, ran: false, status: "working", message: row?.message || "Déjà au travail" };
+
+  const c = check(agent, data, m);
+  if (!c.work) {
+    if (row?.status !== c.status || row?.message !== c.message) {
+      // Une erreur récente reste affichée jusqu'à la fin de sa pause
+      const keepError = row?.status === "error" && row.next_at && Date.parse(row.next_at) > now && c.status === "idle";
+      if (!keepError) await writeState(agent, { status: c.status, message: c.message, memory: m });
+    }
+    return { agent, ran: false, status: c.status, message: c.message };
+  }
+  if (!force && row?.next_at && Date.parse(row.next_at) > now) {
+    return { agent, ran: false, status: row.status, message: row.message };
+  }
+
+  // Verrou : un seul passage à la fois par agent (n8n + app + autre appareil)
+  const nowIso = new Date(now).toISOString();
+  const claimed = await patch<StateRow>(
+    "engine_state",
+    `agent=eq.${agent}&or=(locked_until.is.null,locked_until.lt.${encodeURIComponent(nowIso)})`,
+    { locked_until: new Date(now + LOCK_MS).toISOString(), status: "working", message: "Au travail…", memory: m, updated_at: nowIso },
+  );
+  if (!claimed.length) return { agent, ran: false, status: "working", message: "Déjà au travail" };
+
+  try {
+    const { text, created } = await perform(agent, data, m, () => writeState(agent, { memory: m }));
+    if (text) await log(agent, text, "success");
+    await writeState(agent, {
+      status: "idle",
+      message: text || "À jour",
+      memory: m,
+      last_run: new Date().toISOString(),
+      next_at: new Date(Date.now() + COOLDOWN[agent]).toISOString(),
+      locked_until: null,
+    });
+    return { agent, ran: true, status: "idle", message: text || "À jour", created };
+  } catch (e) {
+    const msg = e instanceof Error && !/^[A-Z]\w+Error$/.test(e.name) ? e.message : apiErrorMessage(e);
+    console.error("engine", agent, e);
+    await log(agent, msg, "error").catch(() => null);
+    await writeState(agent, {
+      status: "error",
+      message: msg,
+      memory: m,
+      last_run: new Date().toISOString(),
+      next_at: new Date(Date.now() + ERROR_BACKOFF).toISOString(),
+      locked_until: null,
+    }).catch(() => null);
+    return { agent, ran: false, status: "error", message: msg };
+  }
+}
+
+export type EngineSnapshot = {
+  workers: Record<EngineAgent, { status: EngineStatus; message: string; lastRun: string | null; nextAt: string | null }>;
+  log: { id: string; at: string; agent: AgentKey; text: string; tone: "info" | "success" | "error" }[];
+  n8n_last_seen: string | null;
+};
+
+export async function engineSnapshot(): Promise<EngineSnapshot> {
+  const [rows, log, kv] = await Promise.all([
+    readStates(),
+    selectAll<EngineSnapshot["log"][number]>("agent_log", "select=id,at,agent,text,tone&order=at.desc&limit=60"),
+    selectAll<{ key: string; value: { at?: string } }>("app_state", "select=key,value&key=eq.trigger:n8n"),
+  ]);
+  const now = Date.now();
+  const workers = Object.fromEntries(
+    ENGINE_AGENTS.map((a) => {
+      const r = rows.find((x) => x.agent === a);
+      const stale = r?.status === "working" && (!r.locked_until || Date.parse(r.locked_until) < now);
+      return [
+        a,
+        {
+          status: (stale ? "idle" : (r?.status ?? "idle")) as EngineStatus,
+          message: stale ? "En attente" : (r?.message ?? "En attente"),
+          lastRun: r?.last_run ?? null,
+          nextAt: r?.next_at ?? null,
+        },
+      ];
+    }),
+  ) as EngineSnapshot["workers"];
+  return { workers, log, n8n_last_seen: kv[0]?.value?.at ?? null };
+}
+
+/** Garde le journal léger (30 jours). */
+export async function pruneLog() {
+  const limit = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  await removeWhere("agent_log", `at=lt.${encodeURIComponent(limit)}`);
+}

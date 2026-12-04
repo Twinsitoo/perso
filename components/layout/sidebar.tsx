@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, CalendarDays, Columns3, LayoutDashboard, Mail, Radar, Settings, Users } from "lucide-react";
+import { Bot, CalendarDays, Cloud, CloudOff, Columns3, LayoutDashboard, Mail, Radar, Settings, Users } from "lucide-react";
+import { useSync } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
@@ -103,17 +104,27 @@ export function NavLinks({ onNavigate, counts }: { onNavigate?: () => void; coun
 
 export function SidebarFooter({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
+  const sync = useSync();
+  const cloud = sync.mode === "cloud";
+  const trouble = cloud && (sync.status === "error" || sync.status === "locked");
   return (
     <div className="space-y-3">
       <NavItem item={{ href: "/parametres", label: "Paramètres", icon: Settings }} active={pathname.startsWith("/parametres")} count={0} onNavigate={onNavigate} />
       <ThemeToggle />
       <Link
-        href="/parametres#sauvegarde"
+        href={cloud ? "/parametres#cloud" : "/parametres#sauvegarde"}
         onClick={onNavigate}
-        className="block truncate px-3 text-[11px] text-muted-foreground hover:text-foreground"
-        title="Données enregistrées dans ce navigateur. Sauvegarde dans Paramètres."
+        className={cn("flex items-center gap-1.5 truncate px-3 text-[11px] text-muted-foreground hover:text-foreground", trouble && "text-amber-600 dark:text-amber-300")}
+        title={cloud ? "Données dans ta base Supabase, partagées avec n8n." : "Données enregistrées dans ce navigateur. Sauvegarde dans Paramètres."}
       >
-        Données locales · Sauvegarde
+        {cloud ? (
+          <>
+            {trouble ? <CloudOff className="size-3" /> : <Cloud className="size-3" />}
+            {trouble ? "Synchro en pause" : "Base partagée · n8n"}
+          </>
+        ) : (
+          "Données locales · Sauvegarde"
+        )}
       </Link>
     </div>
   );

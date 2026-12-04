@@ -2,27 +2,31 @@
 
 import { useSyncExternalStore } from "react";
 import { DEFAULT_SOURCES, DEFAULT_STAGES } from "@/lib/constants";
+import {
+  addCompaniesOp,
+  addDraftsOp,
+  agendaOp,
+  agentSettings,
+  applyEnrichmentOp,
+  applyStageRules,
+  nowISO,
+  openStages,
+  patchProspect,
+  type AppData,
+} from "@/lib/core/data";
 import { buildDemoData } from "@/lib/demo-data";
 import { prospectSchema, type ProspectInput } from "@/lib/validation";
-import { DEFAULT_AGENT_SETTINGS, type AgentSettings, type Company, type EmailDraft, type TeamPlan, type TeamTask } from "@/lib/agent/types";
+import type { AgentSettings, Company, EmailDraft, TeamPlan, TeamTask } from "@/lib/agent/types";
 import { addBusinessDaysYMD, todayYMD } from "@/lib/format";
 import type { Interaction, InteractionType, Prospect, Settings, Stage } from "@/types/database";
+import { notifyLocalChange, onRemoteData, registerReader } from "@/lib/sync";
+
+export { AGENT_SOURCE, agentSettings, type AppData } from "@/lib/core/data";
 
 /**
- * Données de l'app, enregistrées dans le navigateur (localStorage).
- * Aucune connexion ni serveur : tout reste sur l'appareil. Sauvegarde / restauration en JSON dans Paramètres.
+ * Données de l'app : en mémoire, en cache dans le navigateur (localStorage) et,
+ * si Supabase est configuré, synchronisées avec la base partagée avec n8n (voir lib/sync.ts).
  */
-export type AppData = {
-  version: number;
-  prospects: Prospect[];
-  interactions: Interaction[];
-  settings: Settings;
-  /** Brouillons d'emails préparés par l'agent Emails. */
-  drafts: EmailDraft[];
-  /** Plan du jour du chef d'équipe. */
-  plan: TeamPlan | null;
-};
-
 const STORAGE_KEY = "ronyia:data:v1";
 
 function defaultSettings(): Settings {
@@ -123,10 +127,22 @@ function subscribe(listener: () => void) {
 function update(fn: (d: AppData) => AppData) {
   const current = getSnapshot();
   if (!current) return;
-  state = fn(current);
+  const next = fn(current);
+  if (next === current) return;
+  state = next;
   persist(state);
   listeners.forEach((l) => l());
+  notifyLocalChange(current, next);
 }
+
+registerReader(() => getSnapshot());
+
+/** Remplace les données par celles de la base partagée (changements faits par n8n / un autre appareil). */
+onRemoteData((data) => {
+  state = data;
+  persist(data);
+  listeners.forEach((l) => l());
+});
 
 /** Lecture ponctuelle des données (pour les agents qui enchaînent plusieurs actions). */
 export function getData(): AppData | null {
@@ -141,22 +157,6 @@ export function useAppData(): AppData | null {
 // ---------------------------------------------------------------------------
 // Règles métier
 // ---------------------------------------------------------------------------
-
-const nowISO = () => new Date().toISOString();
-
-function stageType(stages: Stage[], key: string) {
-  return stages.find((s) => s.key === key)?.type ?? (key === "signe" ? "won" : key === "perdu" ? "lost" : "open");
-}
-
-/** Même logique que le trigger SQL : date de signature et raison de perte gérées automatiquement. */
-function applyStageRules(p: Prospect, stages: Stage[]): Prospect {
-  const t = stageType(stages, p.stage);
-  return {
-    ...p,
-    signed_at: t === "won" ? (p.signed_at ?? nowISO()) : null,
-    lost_reason: t === "lost" ? p.lost_reason : null,
-  };
-}
 
 export type Result<T = void> = { ok: true; value: T; message?: string } | { ok: false; error: string };
 
@@ -351,10 +351,6 @@ export function saveGoals(goals: { deals: number; revenue: number }): Result {
 // Actions : agent de prospection
 // ---------------------------------------------------------------------------
 
-export function agentSettings(settings: Settings): AgentSettings {
-  return { ...DEFAULT_AGENT_SETTINGS, ...settings.agent };
-}
-
 export function saveAgentSettings(patch: Partial<AgentSettings>): Result {
   update((d) => ({
     ...d,
@@ -363,66 +359,15 @@ export function saveAgentSettings(patch: Partial<AgentSettings>): Result {
   return { ok: true, value: undefined };
 }
 
-export const AGENT_SOURCE = "Agent IA";
-
 /** Ajoute au pipeline (étape « Nouveau ») les entreprises choisies, sans doublon (SIREN ou nom + ville). */
 export function addCompaniesAsProspects(companies: Company[]): Result<{ count: number; duplicates: number }> {
   let count = 0;
   let duplicates = 0;
   update((d) => {
-    const key = (name: string, city: string | null) => `${name.trim().toLowerCase()}|${(city ?? "").trim().toLowerCase()}`;
-    const sirens = new Set(d.prospects.map((p) => p.siren).filter(Boolean));
-    const names = new Set(d.prospects.map((p) => key(p.company, p.city)));
-    const now = nowISO();
-    const firstStage = d.settings.stages.find((s) => s.type === "open")?.key ?? d.settings.stages[0].key;
-    const created: Prospect[] = [];
-    for (const c of companies) {
-      if (sirens.has(c.siren) || names.has(key(c.name, c.city))) {
-        duplicates++;
-        continue;
-      }
-      const notes = [
-        c.score != null ? `Score IA : ${c.score}/100 — ${c.reason ?? ""}` : null,
-        c.idea ? `Idée d'automatisation : ${c.idea}` : null,
-        c.hook ? `Accroche : ${c.hook}` : null,
-        c.summary ? `Activité : ${c.summary}` : null,
-        [c.headcount, c.revenue ? `CA ${c.revenue_year} : ${Math.round(c.revenue / 1000)} k€` : null, `SIREN ${c.siren}`]
-          .filter(Boolean)
-          .join(" · "),
-        c.address,
-      ].filter(Boolean);
-      created.push({
-        id: crypto.randomUUID(),
-        user_id: "local",
-        company: c.name,
-        contact_name: c.leader?.name ?? null,
-        job_title: c.leader?.role ?? null,
-        email: c.email ?? null,
-        phone: c.phone ?? null,
-        linkedin_url: c.linkedin_url ?? null,
-        website: c.website ?? null,
-        city: c.city,
-        sector: c.activity,
-        source: AGENT_SOURCE,
-        stage: firstStage,
-        estimated_amount: 0,
-        priority: c.score == null ? "moyenne" : c.score >= 75 ? "haute" : c.score >= 45 ? "moyenne" : "basse",
-        next_follow_up: null,
-        next_call_at: null,
-        needs: notes.join("\n"),
-        lost_reason: null,
-        signed_at: null,
-        is_demo: false,
-        siren: c.siren,
-        created_at: now,
-        updated_at: now,
-      });
-      sirens.add(c.siren);
-      names.add(key(c.name, c.city));
-      count++;
-    }
-    const sources = d.settings.sources.includes(AGENT_SOURCE) ? d.settings.sources : [...d.settings.sources, AGENT_SOURCE];
-    return { ...d, prospects: [...created, ...d.prospects], settings: { ...d.settings, sources } };
+    const r = addCompaniesOp(d, companies);
+    count = r.count;
+    duplicates = r.duplicates;
+    return r.data;
   });
   return { ok: true, value: { count, duplicates } };
 }
@@ -431,18 +376,10 @@ export function addCompaniesAsProspects(companies: Company[]): Result<{ count: n
 // Équipe d'agents : emails, appels, agenda, plan du chef
 // ---------------------------------------------------------------------------
 
-function openStages(stages: Stage[]) {
-  return stages.filter((s) => s.type === "open");
-}
-
 /** Étape suivante après un premier contact (« Contacté » par défaut). */
 function contactedStage(stages: Stage[]) {
   const open = openStages(stages);
   return stages.find((s) => s.key === "contacte")?.key ?? open[1]?.key ?? open[0]?.key ?? stages[0].key;
-}
-
-function patchProspect(d: AppData, id: string, fn: (p: Prospect) => Prospect): Prospect[] {
-  return d.prospects.map((p) => (p.id === id ? applyStageRules({ ...fn(p), updated_at: nowISO() }, d.settings.stages) : p));
 }
 
 function newInteraction(prospectId: string, type: InteractionType, notes: string): Interaction {
@@ -452,12 +389,7 @@ function newInteraction(prospectId: string, type: InteractionType, notes: string
 
 /** Enregistre les brouillons (remplace un brouillon non envoyé du même prospect). */
 export function addDrafts(list: { prospect_id: string; to: string; subject: string; body: string }[]) {
-  update((d) => {
-    const ids = new Set(list.map((x) => x.prospect_id));
-    const now = nowISO();
-    const created: EmailDraft[] = list.map((x) => ({ id: crypto.randomUUID(), ...x, status: "draft", created_at: now, sent_at: null }));
-    return { ...d, drafts: [...created, ...d.drafts.filter((x) => !(x.status === "draft" && ids.has(x.prospect_id)))] };
-  });
+  update((d) => addDraftsOp(d, list));
 }
 
 export function updateDraft(id: string, patch: Partial<Pick<EmailDraft, "to" | "subject" | "body">>) {
@@ -541,27 +473,10 @@ export function runAgendaAgent(): { scheduled: number; cleaned: number } {
   let scheduled = 0;
   let cleaned = 0;
   update((d) => {
-    const today = todayYMD();
-    const nowIso = nowISO();
-    const first = openStages(d.settings.stages)[0]?.key;
-    const type = new Map(d.settings.stages.map((s) => [s.key, s.type]));
-    const prospects = d.prospects.map((p) => {
-      const t = type.get(p.stage) ?? "open";
-      if (t !== "open") {
-        if (p.next_follow_up || p.next_call_at) {
-          cleaned++;
-          return { ...p, next_follow_up: null, next_call_at: null, updated_at: nowIso };
-        }
-        return p;
-      }
-      const hasCall = p.next_call_at && p.next_call_at > nowIso;
-      if (p.stage !== first && !p.next_follow_up && !hasCall) {
-        scheduled++;
-        return { ...p, next_follow_up: addBusinessDaysYMD(today, 3), updated_at: nowIso };
-      }
-      return p;
-    });
-    return scheduled || cleaned ? { ...d, prospects } : d;
+    const r = agendaOp(d);
+    scheduled = r.scheduled;
+    cleaned = r.cleaned;
+    return r.data;
   });
   return { scheduled, cleaned };
 }
@@ -571,18 +486,7 @@ export function applyEnrichment(
   prospectId: string,
   e: { website?: string | null; phone?: string | null; email?: string | null; linkedin_url?: string | null; summary?: string | null },
 ) {
-  update((d) => ({
-    ...d,
-    prospects: patchProspect(d, prospectId, (p) => ({
-      ...p,
-      website: p.website ?? e.website ?? null,
-      phone: p.phone ?? e.phone ?? null,
-      email: p.email ?? e.email ?? null,
-      linkedin_url: p.linkedin_url ?? e.linkedin_url ?? null,
-      needs:
-        e.summary && !p.needs?.includes("Activité : ") ? [p.needs, `Activité : ${e.summary}`].filter(Boolean).join("\n") : p.needs,
-    })),
-  }));
+  update((d) => applyEnrichmentOp(d, prospectId, e));
 }
 
 export function savePlan(plan: TeamPlan | null) {

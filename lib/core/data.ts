@@ -1,0 +1,257 @@
+import { SECTORS } from "@/lib/agent/sectors";
+import {
+  ACTION_AGENT,
+  AUTO_ACTIONS,
+  DEFAULT_AGENT_SETTINGS,
+  type AgentSettings,
+  type Company,
+  type EmailDraft,
+  type TaskAction,
+  type TeamPlan,
+  type TeamSnapshot,
+  type TeamTask,
+} from "@/lib/agent/types";
+import { addBusinessDaysYMD, addDaysYMD, monthKey, todayYMD, toYMD } from "@/lib/format";
+import type { Interaction, Prospect, Settings, Stage } from "@/types/database";
+
+/**
+ * Cœur métier partagé entre le navigateur et le serveur (moteur n8n) :
+ * forme des données et opérations pures `(données) => nouvelles données`.
+ */
+export type AppData = {
+  version: number;
+  prospects: Prospect[];
+  interactions: Interaction[];
+  settings: Settings;
+  /** Brouillons d'emails préparés par Plume. */
+  drafts: EmailDraft[];
+  /** Plan du jour d'Atlas. */
+  plan: TeamPlan | null;
+};
+
+export const AGENT_SOURCE = "Agent IA";
+
+export const nowISO = () => new Date().toISOString();
+
+export function agentSettings(settings: Settings): AgentSettings {
+  return { ...DEFAULT_AGENT_SETTINGS, ...settings.agent };
+}
+
+function stageType(stages: Stage[], key: string) {
+  return stages.find((s) => s.key === key)?.type ?? (key === "signe" ? "won" : key === "perdu" ? "lost" : "open");
+}
+
+/** Date de signature et raison de perte gérées automatiquement selon l'étape. */
+export function applyStageRules(p: Prospect, stages: Stage[]): Prospect {
+  const t = stageType(stages, p.stage);
+  return {
+    ...p,
+    signed_at: t === "won" ? (p.signed_at ?? nowISO()) : null,
+    lost_reason: t === "lost" ? p.lost_reason : null,
+  };
+}
+
+export function patchProspect(d: AppData, id: string, fn: (p: Prospect) => Prospect): Prospect[] {
+  return d.prospects.map((p) => (p.id === id ? applyStageRules({ ...fn(p), updated_at: nowISO() }, d.settings.stages) : p));
+}
+
+export function openStages(stages: Stage[]) {
+  return stages.filter((s) => s.type === "open");
+}
+
+/* ---------------------------------------------------------------------------
+ * Opérations des agents
+ * ------------------------------------------------------------------------- */
+
+/** Scout : ajoute au pipeline les entreprises choisies, sans doublon (SIREN ou nom + ville). */
+export function addCompaniesOp(d: AppData, companies: Company[]): { data: AppData; count: number; duplicates: number } {
+  let count = 0;
+  let duplicates = 0;
+  const key = (name: string, city: string | null) => `${name.trim().toLowerCase()}|${(city ?? "").trim().toLowerCase()}`;
+  const sirens = new Set(d.prospects.map((p) => p.siren).filter(Boolean));
+  const names = new Set(d.prospects.map((p) => key(p.company, p.city)));
+  const now = nowISO();
+  const firstStage = d.settings.stages.find((s) => s.type === "open")?.key ?? d.settings.stages[0].key;
+  const created: Prospect[] = [];
+  for (const c of companies) {
+    if (sirens.has(c.siren) || names.has(key(c.name, c.city))) {
+      duplicates++;
+      continue;
+    }
+    const notes = [
+      c.score != null ? `Score IA : ${c.score}/100 — ${c.reason ?? ""}` : null,
+      c.idea ? `Idée d'automatisation : ${c.idea}` : null,
+      c.hook ? `Accroche : ${c.hook}` : null,
+      c.summary ? `Activité : ${c.summary}` : null,
+      [c.headcount, c.revenue ? `CA ${c.revenue_year} : ${Math.round(c.revenue / 1000)} k€` : null, `SIREN ${c.siren}`]
+        .filter(Boolean)
+        .join(" · "),
+      c.address,
+    ].filter(Boolean);
+    created.push({
+      id: crypto.randomUUID(),
+      user_id: "local",
+      company: c.name,
+      contact_name: c.leader?.name ?? null,
+      job_title: c.leader?.role ?? null,
+      email: c.email ?? null,
+      phone: c.phone ?? null,
+      linkedin_url: c.linkedin_url ?? null,
+      website: c.website ?? null,
+      city: c.city,
+      sector: c.activity,
+      source: AGENT_SOURCE,
+      stage: firstStage,
+      estimated_amount: 0,
+      priority: c.score == null ? "moyenne" : c.score >= 75 ? "haute" : c.score >= 45 ? "moyenne" : "basse",
+      next_follow_up: null,
+      next_call_at: null,
+      needs: notes.join("\n"),
+      lost_reason: null,
+      signed_at: null,
+      is_demo: false,
+      siren: c.siren,
+      created_at: now,
+      updated_at: now,
+    });
+    sirens.add(c.siren);
+    names.add(key(c.name, c.city));
+    count++;
+  }
+  if (!created.length) return { data: d, count, duplicates };
+  const sources = d.settings.sources.includes(AGENT_SOURCE) ? d.settings.sources : [...d.settings.sources, AGENT_SOURCE];
+  return {
+    data: { ...d, prospects: [...created, ...d.prospects], settings: sources === d.settings.sources ? d.settings : { ...d.settings, sources } },
+    count,
+    duplicates,
+  };
+}
+
+/** Plume : enregistre les brouillons (remplace un brouillon non envoyé du même prospect). */
+export function addDraftsOp(d: AppData, list: { prospect_id: string; to: string; subject: string; body: string }[]): AppData {
+  if (!list.length) return d;
+  const ids = new Set(list.map((x) => x.prospect_id));
+  const now = nowISO();
+  const created: EmailDraft[] = list.map((x) => ({ id: crypto.randomUUID(), ...x, status: "draft", created_at: now, sent_at: null }));
+  return { ...d, drafts: [...created, ...d.drafts.filter((x) => !(x.status === "draft" && ids.has(x.prospect_id)))] };
+}
+
+/** Lynx : coordonnées trouvées (ne remplace jamais une valeur déjà saisie). */
+export function applyEnrichmentOp(
+  d: AppData,
+  prospectId: string,
+  e: { website?: string | null; phone?: string | null; email?: string | null; linkedin_url?: string | null; summary?: string | null },
+): AppData {
+  return {
+    ...d,
+    prospects: patchProspect(d, prospectId, (p) => ({
+      ...p,
+      website: p.website ?? e.website ?? null,
+      phone: p.phone ?? e.phone ?? null,
+      email: p.email ?? e.email ?? null,
+      linkedin_url: p.linkedin_url ?? e.linkedin_url ?? null,
+      needs:
+        e.summary && !p.needs?.includes("Activité : ") ? [p.needs, `Activité : ${e.summary}`].filter(Boolean).join("\n") : p.needs,
+    })),
+  };
+}
+
+/**
+ * Chrono : programme une relance pour chaque prospect en cours qui n'en a pas,
+ * et nettoie l'agenda des prospects signés ou perdus.
+ */
+export function agendaOp(d: AppData): { data: AppData; scheduled: number; cleaned: number } {
+  let scheduled = 0;
+  let cleaned = 0;
+  const today = todayYMD();
+  const nowIso = nowISO();
+  const first = openStages(d.settings.stages)[0]?.key;
+  const type = new Map(d.settings.stages.map((s) => [s.key, s.type]));
+  const prospects = d.prospects.map((p) => {
+    const t = type.get(p.stage) ?? "open";
+    if (t !== "open") {
+      if (p.next_follow_up || p.next_call_at) {
+        cleaned++;
+        return { ...p, next_follow_up: null, next_call_at: null, updated_at: nowIso };
+      }
+      return p;
+    }
+    const hasCall = p.next_call_at && Date.parse(p.next_call_at) > Date.now();
+    if (p.stage !== first && !p.next_follow_up && !hasCall) {
+      scheduled++;
+      return { ...p, next_follow_up: addBusinessDaysYMD(today, 3), updated_at: nowIso };
+    }
+    return p;
+  });
+  return { data: scheduled || cleaned ? { ...d, prospects } : d, scheduled, cleaned };
+}
+
+/* ---------------------------------------------------------------------------
+ * Atlas : photographie du pipeline et plan du jour
+ * ------------------------------------------------------------------------- */
+
+const WEEKDAYS = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"];
+
+export function buildSnapshot(data: AppData, queues: { to_call: number; to_email: number; missing_contacts: number }): TeamSnapshot {
+  const agent = agentSettings(data.settings);
+  const today = todayYMD();
+  const weekAgo = addDaysYMD(today, -7);
+  const [y, m, d] = today.split("-").map(Number);
+  const open = new Set(data.settings.stages.filter((s) => s.type === "open").map((s) => s.key));
+  const won = data.settings.stages.find((s) => s.type === "won")?.key;
+  const wonMonth = data.prospects.filter((p) => p.stage === won && p.signed_at && monthKey(p.signed_at) === today.slice(0, 7));
+  const sectorKeys = agent.sectors.length ? agent.sectors : SECTORS.map((s) => s.key);
+
+  return {
+    date: today,
+    weekday: WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()],
+    zone: agent.postal_code ? `code postal ${agent.postal_code}` : agent.departement ? `département ${agent.departement}` : "non renseignée",
+    offer: agent.offer,
+    daily_leads: agent.daily_leads,
+    sectors: SECTORS.filter((s) => sectorKeys.includes(s.key)).map((s) => ({
+      key: s.key,
+      label: s.label,
+      in_pipeline: data.prospects.filter((p) => p.sector === s.label).length,
+    })),
+    pipeline: data.settings.stages.map((s) => ({ stage: s.label, count: data.prospects.filter((p) => p.stage === s.key).length })),
+    ...queues,
+    drafts_waiting: data.drafts.filter((x) => x.status === "draft").length,
+    overdue_follow_ups: data.prospects.filter((p) => open.has(p.stage) && p.next_follow_up && p.next_follow_up < today).length,
+    added_last_7_days: data.prospects.filter((p) => toYMD(p.created_at) >= weekAgo).length,
+    emails_sent_last_7_days: data.drafts.filter((x) => x.sent_at && toYMD(x.sent_at) >= weekAgo).length,
+    calls_last_7_days: data.interactions.filter((i) => i.type === "call" && toYMD(i.occurred_at) >= weekAgo).length,
+    month: {
+      deals: wonMonth.length,
+      deals_goal: data.settings.monthly_goal_deals,
+      revenue: wonMonth.reduce((s, p) => s + p.estimated_amount, 0),
+      revenue_goal: data.settings.monthly_goal_revenue,
+    },
+  };
+}
+
+export type PlannerTask = { action: TaskAction; title: string; detail: string; sector: string; count: number };
+
+/** Transforme la réponse d'Atlas en plan du jour (sans les tâches des agents si humanOnly). */
+export function toPlan(res: { briefing: string; tasks: PlannerTask[] }, humanOnly: boolean): TeamPlan {
+  return {
+    date: todayYMD(),
+    briefing: res.briefing,
+    created_at: nowISO(),
+    tasks: res.tasks
+      .filter((t) => !humanOnly || !AUTO_ACTIONS.includes(t.action))
+      .map<TeamTask>((t) => ({
+        id: crypto.randomUUID(),
+        action: t.action,
+        sector: t.sector || null,
+        count: t.count,
+        agent: ACTION_AGENT[t.action],
+        title: t.title,
+        detail: t.detail,
+        auto: AUTO_ACTIONS.includes(t.action),
+        status: "todo",
+        result: null,
+      })),
+  };
+}
+
+export const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;

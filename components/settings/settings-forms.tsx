@@ -44,6 +44,7 @@ import {
   saveSources,
   saveStages,
 } from "@/lib/store";
+import { useSync } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import type { Settings, Stage } from "@/types/database";
 
@@ -466,6 +467,7 @@ export function BackupCard({ total }: { total: number }) {
   const { pending, run } = useAction();
   const fileRef = useRef<HTMLInputElement>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const cloud = useSync().mode === "cloud";
 
   return (
     <Card id="sauvegarde" className="scroll-mt-6">
@@ -475,8 +477,9 @@ export function BackupCard({ total }: { total: number }) {
           Sauvegarde des données
         </CardTitle>
         <CardDescription>
-          Tes données sont enregistrées dans ce navigateur, sur cet appareil ({total} prospects). Télécharge une sauvegarde
-          régulièrement : elle te permet de les restaurer ou de les transférer sur un autre ordinateur.
+          {cloud
+            ? `Tes données (${total} prospects) sont dans ta base Supabase, avec une copie dans ce navigateur. Une sauvegarde reste utile avant un gros changement : attention, restaurer ou tout effacer s’applique aussi à la base.`
+            : `Tes données sont enregistrées dans ce navigateur, sur cet appareil (${total} prospects). Télécharge une sauvegarde régulièrement : elle te permet de les restaurer ou de les transférer sur un autre ordinateur.`}
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center gap-2">

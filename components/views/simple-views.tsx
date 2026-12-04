@@ -15,6 +15,7 @@ import { AgentsView } from "@/components/agent/agents-view";
 import { KanbanBoard } from "@/components/pipeline/kanban-board";
 import { ProspectForm } from "@/components/prospects/prospect-form";
 import { ProspectsTable } from "@/components/prospects/prospects-table";
+import { CloudCard } from "@/components/settings/cloud-card";
 import { AgentSettingsCard, DemoDataCard, BackupCard, GoalsForm, SourcesEditor, StagesEditor } from "@/components/settings/settings-forms";
 import { formatEUR } from "@/lib/format";
 
@@ -156,6 +157,7 @@ export function SettingsView() {
             <div className="grid gap-6 xl:grid-cols-2">
               <div className="space-y-6">
                 <StagesEditor key={`stages-${version}`} initial={settings.stages} counts={counts} />
+                <CloudCard />
                 <BackupCard total={prospects.length} />
               </div>
               <div className="space-y-6">

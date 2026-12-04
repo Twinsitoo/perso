@@ -146,7 +146,11 @@ export function AgentsView({ data }: { data: AppData }) {
         eyebrow="Ton équipe IA"
         title="Agents"
         description={
-          autopilotOn
+          autopilotOn && auto.engine === "cloud"
+            ? auto.n8nAlive
+              ? "Les agents tournent sur le serveur, pilotés par n8n, même quand l'app est fermée. Toi, tu appelles et tu valides."
+              : "Les agents tournent sur le serveur. n8n n'est pas encore branché : en attendant, l'app ouverte les déclenche. Toi, tu appelles et tu valides."
+            : autopilotOn
             ? "Pilote automatique : chaque agent travaille seul dès qu'il a du travail, tant que l'app est ouverte. Toi, tu appelles et tu valides."
             : "Atlas, l'agent mère, coordonne toute l'équipe. Clique sur un agent pour voir ce qu'il fait et le lancer."
         }
@@ -210,7 +214,7 @@ export function AgentsView({ data }: { data: AppData }) {
         />
       </div>
 
-      {!auto.owner && auto.running && autopilotOn && (
+      {!auto.owner && auto.running && autopilotOn && auto.engine === "browser" && (
         <p className="rounded-2xl border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
           Le pilote automatique tourne déjà dans un autre onglet de RonyIA : ici tu vois les résultats, les agents ne travaillent pas en double.
         </p>

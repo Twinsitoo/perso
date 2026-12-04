@@ -8,6 +8,7 @@ import { lastPlanHints, makePlan } from "@/lib/agent/team";
 import type { AgentKey } from "@/lib/agent/types";
 import { todayYMD, toYMD } from "@/lib/format";
 import { AGENT_SOURCE, agentSettings, getData, runAgendaAgent, saveAgentSettings } from "@/lib/store";
+import { isCloud, syncMode } from "@/lib/sync";
 
 /**
  * Pilote automatique : chaque agent a sa propre boucle et travaille dès qu'il a du travail,
@@ -31,6 +32,12 @@ export type AutopilotSnapshot = {
   running: boolean;
   owner: boolean;
   enabled: boolean;
+  /** "cloud" : les agents tournent sur le serveur (n8n + Supabase), l'app affiche leur état. */
+  engine: "browser" | "cloud";
+  /** Dernier passage de n8n (mode cloud). */
+  n8nLastSeen: string | null;
+  /** n8n est passé récemment : il pilote les agents. */
+  n8nAlive: boolean;
   workers: Record<AutoAgent, WorkerState>;
   log: LogEntry[];
 };
@@ -111,6 +118,9 @@ let snapshot: AutopilotSnapshot = {
   running: false,
   owner: false,
   enabled: false,
+  engine: "browser",
+  n8nLastSeen: null,
+  n8nAlive: false,
   workers: { chef: initialWorker(), agenda: initialWorker(), prospection: initialWorker(), coordonnees: initialWorker(), emails: initialWorker() },
   log: [],
 };
@@ -319,11 +329,16 @@ async function runWorker(key: AutoAgent) {
 
 async function tick() {
   const data = getData();
-  if (!data) return;
+  if (!data || syncMode() === "checking") return; // on attend de savoir si les agents tournent sur le serveur
   const agent = agentSettings(data.settings);
   const enabled = agent.autopilot;
   const owner = claimLock();
   if (enabled !== snapshot.enabled || owner !== snapshot.owner) emit({ enabled, owner });
+  if (isCloud()) {
+    await cloudTick(enabled, owner);
+    return;
+  }
+  if (snapshot.engine !== "browser") emit({ engine: "browser" });
   if (!owner) return;
 
   if (!enabled) {
@@ -351,6 +366,84 @@ async function tick() {
   }
 }
 
+/* ---------- Mode cloud : les agents tournent sur le serveur ---------- */
+
+/** Sans signe de n8n depuis ce délai, l'app ouverte déclenche elle-même le moteur. */
+const N8N_SILENCE_MS = 12 * 60_000;
+const cloudBusy = new Set<AutoAgent>();
+
+function code() {
+  return getData()?.settings.agent?.access_code ?? "";
+}
+
+type EngineSnapshot = {
+  workers: Record<AutoAgent, { status: WorkerStatus; message: string; lastRun: string | null; nextAt: string | null }>;
+  log: LogEntry[];
+  n8n_last_seen: string | null;
+};
+
+async function fetchEngine(): Promise<EngineSnapshot | null> {
+  try {
+    const res = await fetch("/api/engine/status", { headers: { "x-agent-code": code() }, cache: "no-store" });
+    if (!res.ok) return null;
+    return (await res.json()) as EngineSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+function applyEngine(e: EngineSnapshot) {
+  const workers = { ...snapshot.workers };
+  for (const k of AUTO_AGENTS) {
+    const w = e.workers[k];
+    if (!w) continue;
+    workers[k] = {
+      status: cloudBusy.has(k) ? "working" : w.status,
+      message: cloudBusy.has(k) && w.status !== "working" ? "Au travail…" : w.message,
+      lastRun: w.lastRun,
+      nextAt: w.nextAt ? Date.parse(w.nextAt) : 0,
+    };
+  }
+  const n8nAlive = Boolean(e.n8n_last_seen && Date.now() - Date.parse(e.n8n_last_seen) < N8N_SILENCE_MS);
+  emit({ engine: "cloud", workers, log: e.log, n8nLastSeen: e.n8n_last_seen, n8nAlive });
+}
+
+async function runOnServer(key: AutoAgent, force: boolean) {
+  if (cloudBusy.has(key)) return;
+  cloudBusy.add(key);
+  setWorker(key, { status: "working", message: "Au travail…" });
+  try {
+    await fetch(`/api/engine/run?agent=${key}${force ? "&force=1" : ""}`, {
+      method: "POST",
+      headers: { "x-agent-code": code(), "x-trigger": "app" },
+    });
+  } catch {
+    // le prochain tour réessaiera
+  } finally {
+    cloudBusy.delete(key);
+    const e = await fetchEngine();
+    if (e) applyEngine(e);
+  }
+}
+
+async function cloudTick(enabled: boolean, owner: boolean) {
+  const e = await fetchEngine();
+  if (!e) {
+    if (snapshot.engine !== "cloud") emit({ engine: "cloud" });
+    return;
+  }
+  applyEngine(e);
+  // n8n s'en occupe : l'app se contente d'afficher
+  if (snapshot.n8nAlive || !owner) return;
+  for (const key of AUTO_AGENTS) {
+    if (!enabled && key !== "agenda") continue;
+    const w = snapshot.workers[key];
+    if (cloudBusy.has(key) || ["working", "off", "paused", "blocked"].includes(w.status)) continue;
+    if (w.nextAt && Date.now() < w.nextAt) continue;
+    void runOnServer(key, false);
+  }
+}
+
 /* ---------- Commandes ---------- */
 
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -367,6 +460,10 @@ export function startAutopilot() {
 /** Relance tout de suite un agent (ou tous), sans attendre son délai. */
 export function runNow(key?: AutoAgent) {
   const keys = key ? [key] : AUTO_AGENTS;
+  if (isCloud()) {
+    for (const k of keys) void runOnServer(k, true);
+    return;
+  }
   const workers = { ...snapshot.workers };
   for (const k of keys) workers[k] = { ...workers[k], nextAt: 0 };
   emit({ workers });
@@ -375,7 +472,7 @@ export function runNow(key?: AutoAgent) {
 
 export function setAutopilot(on: boolean) {
   saveAgentSettings({ autopilot: on });
-  log("chef", on ? "Pilote automatique activé" : "Pilote automatique coupé", "info");
+  if (!isCloud()) log("chef", on ? "Pilote automatique activé" : "Pilote automatique coupé", "info");
   if (on) runNow();
   else void tick();
 }

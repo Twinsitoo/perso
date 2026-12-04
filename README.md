@@ -17,7 +17,12 @@ Stack : Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · shadcn/ui · 
 
 ## Où sont mes données ?
 
-Il n'y a ni compte ni base de données en ligne : **les données sont enregistrées dans le navigateur** (localStorage) de l'appareil utilisé.
+Deux modes :
+
+- **Avec Supabase + n8n (recommandé)** : les données vivent dans ta base Supabase, les agents tournent sur le serveur 24 h/24 (même app fermée) et tout te suit sur tous tes appareils. Voir [Supabase + n8n](#supabase--n8n--agents-24-h24).
+- **Sans** : les données sont enregistrées dans le navigateur (localStorage) de l'appareil utilisé, et les agents ne travaillent que quand l'app est ouverte.
+
+Dans les deux cas, le navigateur garde une copie locale. En mode navigateur seul :
 
 - L'app démarre vide, prête pour tes vrais prospects. Des données fictives peuvent être chargées pour une démo client dans **Paramètres → Données de démo**, puis supprimées en un clic.
 - Chaque navigateur / appareil a ses propres données : ce que tu saisis sur ton PC n'apparaît pas sur ton téléphone.
@@ -97,7 +102,56 @@ Mises à jour automatiques de l'agenda :
 | Appel « À rappeler » / « RDV fixé » | Rappel ou RDV à la date choisie (RDV → étape « Call / Démo prévu ») |
 | Appel « Pas intéressé » | Prospect en « Perdu » |
 
-Rien ne part sans toi : chaque email est relu puis envoyé par un clic (avec confirmation). Les agents travaillent quand l'app est ouverte : tes données étant stockées dans le navigateur, rien ne tourne quand l'app est fermée.
+Rien ne part sans toi : chaque email est relu puis envoyé par un clic (avec confirmation). Sans Supabase, les agents travaillent quand l'app est ouverte ; avec Supabase + n8n, ils tournent sur le serveur en continu.
+
+## Supabase + n8n : agents 24 h/24
+
+```
+n8n (toutes les 5 min) ──POST /api/engine/run──▶ App Next.js (Vercel) ──▶ Supabase (prospects, brouillons, plan, journal)
+                                                      ▲                         │
+                                     ton navigateur ──┘  lit / écrit ◀──────────┘
+```
+
+- **Supabase** stocke les données (une table par collection). Seul le serveur de l'app y accède, avec la clé secrète ; le navigateur passe par `/api/data`, protégé par le code d'accès.
+- **Le moteur** (`lib/server/engine.ts`) fait travailler Atlas, Chrono, Scout, Lynx et Plume côté serveur, avec les mêmes règles et plafonds que le pilote automatique, un verrou par agent (jamais deux passages en même temps) et un journal d'activité.
+- **n8n** déclenche le moteur toutes les 5 minutes et te laisse brancher ce que tu veux derrière (notifications Telegram / Slack, Google Agenda, Sheets…).
+- Si n8n ne s'est pas manifesté depuis 12 min, l'app ouverte déclenche elle-même le moteur : rien ne s'arrête.
+- **Aucun email ne part tout seul** : Plume prépare des brouillons, l'envoi reste dans la Validation express.
+
+### 1. Supabase
+
+1. Crée un projet sur [supabase.com](https://supabase.com) (offre gratuite), région Europe (Paris / Francfort).
+2. **SQL Editor → New query** : colle le contenu de `supabase/schema.sql` → **Run**.
+3. **Project Settings → API Keys** : copie l'URL du projet et une clé **secret** (`sb_secret_…`). Ne la mets jamais dans le code ni dans n8n.
+
+### 2. Variables d'environnement (`.env.local` et Vercel)
+
+| Variable | Valeur |
+|---|---|
+| `SUPABASE_URL` | `https://xxxx.supabase.co` |
+| `SUPABASE_SECRET_KEY` | la clé secret Supabase |
+| `AGENT_ACCESS_CODE` | un code long de ton choix (obligatoire : il protège tes données et le moteur) |
+| `ANTHROPIC_API_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD` | comme avant |
+
+Redéploie, ouvre l'app, saisis le code d'accès dans **Paramètres → Équipe d'agents IA** : à la première connexion, l'app envoie tes données locales dans Supabase. La carte **Paramètres → Base partagée & n8n** indique l'état de la synchro.
+
+### 3. n8n Cloud
+
+1. **Workflows → Import from File** : `n8n/ronyia-moteur.json`.
+2. Nœud **Config** : remplace `https://TON-APP.vercel.app` par l'adresse de ton app.
+3. Nœud **Lancer les agents** → Credential → **Header Auth** : nom `x-agent-code`, valeur = ton `AGENT_ACCESS_CODE`.
+4. **Test workflow**, puis active-le (**Active**).
+
+La page **Agents** affiche alors « pilotés par n8n ». Branche tes notifications après le nœud « Agents qui ont travaillé » (chaque résultat contient `agent`, `ran`, `message`, `created`).
+
+### Appeler le moteur toi-même
+
+```
+POST /api/engine/run?agent=all            # ou chef | agenda | prospection | coordonnees | emails
+     en-têtes : x-agent-code: <code>, x-trigger: n8n (facultatif)
+     ?force=1 ignore le délai entre deux passages (pas les plafonds du jour)
+GET  /api/engine/status                   # état des agents + journal
+```
 
 ### Envoi depuis Gmail
 
@@ -137,7 +191,12 @@ Ordre de grandeur : quelques centimes pour analyser une page de 25 entreprises o
 app/(app)/                    Pages (dashboard, agents, pipeline, prospects, prospection, emails, agenda, paramètres)
 components/views/             Vues des pages (lisent les données locales)
 components/                   UI (shadcn/ui) et composants métier
-lib/store.ts                  Données locales + toutes les actions (prospects, interactions, réglages, sauvegarde)
+lib/store.ts                  Données de l'app + toutes les actions (prospects, interactions, réglages, sauvegarde)
+lib/core/                     Opérations métier partagées navigateur / serveur, calcul des différences à synchroniser
+lib/sync.ts                   Synchro navigateur ↔ Supabase (envoi des changements, récupération toutes les 20 s)
+lib/server/                   Supabase (REST), registre SIRENE, moteur des agents côté serveur
+supabase/schema.sql           Tables de la base partagée
+n8n/ronyia-moteur.json        Workflow n8n à importer (déclenche le moteur toutes les 5 min)
 lib/demo-data.ts              20 prospects de démo
 lib/stats.ts                  Calcul des KPI
 lib/csv.ts, lib/format.ts     Import/export CSV, formats fr-FR (heure de Paris)
@@ -146,11 +205,10 @@ lib/agent/autopilot.ts        Pilote automatique : une boucle indépendante par 
 lib/agent/agents.ts           Registre des agents (Atlas, Scout, Lynx, Plume, Chrono) : noms, rôles, couleurs
 lib/agent/                    Équipe d'agents : secteurs (codes NAF), appels Claude (chef, analyse, emails, recherche web),
                               envoi Gmail, files de travail, orchestration du plan du jour
-app/api/                      Routes serveur : entreprises, agent/chef, analyser, enrichir, emails, envoyer, statut
+app/api/                      Routes serveur : entreprises, agent/*, data (synchro), engine/run et engine/status (moteur)
 ```
 
 ## Notes
 
 - **Étapes** : « Signé » et « Perdu » sont fixes (renommables) ; les autres étapes sont libres. La date de signature se remplit automatiquement au passage en « Signé ».
 - **Import CSV** : colonnes reconnues : Entreprise (obligatoire), Contact, Poste, Email, Téléphone, LinkedIn, Site web, Ville, Secteur, Source, Étape, Montant estimé, Priorité, Prochaine relance, Besoins. Séparateur `,` ou `;`. L'export s'ouvre directement dans Excel.
-- **Plus tard** : pour retrouver les mêmes données sur tous tes appareils, il faudra brancher une base en ligne (ex. Supabase). La première version avec Supabase est dans l'historique Git (commit initial).

@@ -1,0 +1,219 @@
+{
+  "name": "RonyIA – Moteur des agents",
+  "nodes": [
+    {
+      "id": "e60de9e0-935a-4f26-8eb7-f57acd033eea",
+      "name": "Toutes les 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "34a2ab2b-ab3d-4377-a4c5-86b741d482fb",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f4f07685-ba8c-4543-88a5-6546bb6b31ba",
+              "name": "app_url",
+              "value": "https://TON-APP.vercel.app",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "notes": "Remplace par l'adresse de ton app RonyIA (sans / à la fin)."
+    },
+    {
+      "id": "082fd8ad-1e14-4971-915f-d7de2030e616",
+      "name": "Lancer les agents",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        300
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.app_url }}/api/engine/run?agent=all",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-trigger",
+              "value": "n8n"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 290000
+        }
+      },
+      "notes": "Atlas, Chrono, Scout, Lynx et Plume travaillent en parallèle sur le serveur. Identifiants : Header Auth, nom x-agent-code, valeur = ton AGENT_ACCESS_CODE."
+    },
+    {
+      "id": "c0a091fd-e88e-4f3a-8086-ba59ee19441c",
+      "name": "Un résultat par agent",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        680,
+        220
+      ],
+      "parameters": {
+        "fieldToSplitOut": "results",
+        "options": {}
+      }
+    },
+    {
+      "id": "86d4f65d-2715-4554-b92c-a1ca81b9ad3e",
+      "name": "Agents qui ont travaillé",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        220
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "aba29a6a-c178-4607-ad3b-88b9ed0020f3",
+              "leftValue": "={{ $json.ran }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "2d5ea795-6b9d-4a90-a7a4-3988bdb6897d",
+      "name": "Branche tes notifications ici",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1120,
+        220
+      ],
+      "parameters": {},
+      "notes": "Ex. : Telegram / Slack / Gmail quand Plume a des brouillons (agent = emails, created = nombre de brouillons)."
+    },
+    {
+      "id": "c9402db2-43d5-48b8-bfd4-d52ac0a971ea",
+      "name": "Erreur du moteur",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        680,
+        400
+      ],
+      "parameters": {},
+      "notes": "L'app est injoignable ou le code d'accès est faux. Branche une alerte ici si tu veux être prévenu."
+    }
+  ],
+  "connections": {
+    "Toutes les 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Lancer les agents",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lancer les agents": {
+      "main": [
+        [
+          {
+            "node": "Un résultat par agent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erreur du moteur",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Un résultat par agent": {
+      "main": [
+        [
+          {
+            "node": "Agents qui ont travaillé",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agents qui ont travaillé": {
+      "main": [
+        [
+          {
+            "node": "Branche tes notifications ici",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none"
+  },
+  "pinData": {}
+}

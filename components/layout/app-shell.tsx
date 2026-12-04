@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { todayYMD } from "@/lib/format";
 import { useAppData, type AppData } from "@/lib/store";
 import { AUTO_AGENTS, startAutopilot, useAutopilot } from "@/lib/agent/autopilot";
+import { startSync } from "@/lib/sync";
 import { callQueue } from "@/lib/agent/queues";
 import { MobileNav } from "./mobile-nav";
 import { Sidebar, type NavCounts } from "./sidebar";
@@ -14,7 +15,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const loaded = data !== null;
   // Pilote automatique : les agents démarrent seuls à l'ouverture de l'app
   useEffect(() => {
-    if (loaded) startAutopilot();
+    if (!loaded) return;
+    void startSync().then(() => startAutopilot());
   }, [loaded]);
   const auto = useAutopilot();
   const counts: NavCounts = { overdue: 0, drafts: 0, calls: 0, working: AUTO_AGENTS.filter((k) => auto.workers[k].status === "working").length };
