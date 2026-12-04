@@ -20,7 +20,7 @@ function headers(extra: Record<string, string> = {}): Record<string, string> {
 }
 
 function url(path: string) {
-  return `${process.env.SUPABASE_URL!.replace(/\/+$/, "")}/rest/v1/${path}`;
+  return `${process.env.SUPABASE_URL!.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "")}/rest/v1/${path}`;
 }
 
 async function check(res: Response, what: string) {
