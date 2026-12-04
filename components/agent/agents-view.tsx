@@ -306,7 +306,7 @@ function Hub({
             <span className="animate-pulse-ring absolute size-[clamp(64px,13vw,128px)] rounded-full bg-amber-300/40 [animation-delay:1.2s]" />
             <span
               className={cn(
-                "relative grid size-[clamp(64px,13vw,128px)] place-items-center rounded-full bg-brand text-white shadow-[0_18px_40px_-12px_oklch(0.6_0.2_40/75%)] ring-4 ring-white transition-transform group-hover:scale-105 dark:ring-card",
+                "relative grid size-[clamp(64px,13vw,128px)] place-items-center rounded-full bg-brand text-white shadow-[0_18px_40px_-12px_oklch(0.7_0.17_50/75%)] ring-4 ring-white transition-transform group-hover:scale-105 dark:ring-card",
                 selected === "chef" && "ring-orange-200 dark:ring-orange-500/40",
               )}
             >

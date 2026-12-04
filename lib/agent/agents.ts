@@ -31,7 +31,7 @@ export const CHIEF: AgentProfile = {
     soft: "bg-orange-50 dark:bg-orange-500/15",
     text: "text-orange-600 dark:text-orange-300",
     ring: "ring-orange-200 dark:ring-orange-500/30",
-    hex: "#f97316",
+    hex: "#fb923c",
   },
   icon: Crown,
   href: "/agents",

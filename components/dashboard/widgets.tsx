@@ -83,7 +83,7 @@ export function HeroCard({
   ].filter((c) => c.show);
 
   return (
-    <section className="animate-fade-up relative overflow-hidden rounded-3xl bg-brand p-6 text-white shadow-[0_24px_60px_-24px_oklch(0.6_0.2_40/70%)] sm:p-8">
+    <section className="animate-fade-up relative overflow-hidden rounded-3xl bg-brand p-6 text-white shadow-[0_24px_60px_-24px_oklch(0.7_0.17_50/70%)] sm:p-8">
       <div aria-hidden className="absolute -top-24 -right-16 size-72 rounded-full bg-white/10 blur-2xl" />
       <div aria-hidden className="absolute -bottom-32 left-1/3 size-80 rounded-full bg-amber-200/20 blur-3xl" />
       <svg aria-hidden className="absolute right-0 bottom-0 h-full opacity-[0.12]" viewBox="0 0 200 200">

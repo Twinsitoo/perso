@@ -51,7 +51,7 @@ function NavItem({ item, active, count, onNavigate }: { item: Item; active: bool
       className={cn(
         "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-all",
         active
-          ? "bg-brand text-white shadow-[0_6px_16px_-6px_oklch(0.66_0.21_38/70%)]"
+          ? "bg-brand text-white shadow-[0_6px_16px_-6px_oklch(0.74_0.17_52/70%)]"
           : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
       )}
     >
@@ -99,17 +99,15 @@ export function SidebarFooter({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="space-y-3">
       <NavItem item={{ href: "/parametres", label: "Paramètres", icon: Settings }} active={pathname.startsWith("/parametres")} count={0} onNavigate={onNavigate} />
-      <div className="flex items-center justify-between gap-2 rounded-xl bg-sidebar-accent/60 px-3 py-2">
-        <Link
-          href="/parametres#sauvegarde"
-          onClick={onNavigate}
-          className="truncate text-[11px] text-muted-foreground hover:text-foreground"
-          title="Données enregistrées dans ce navigateur. Sauvegarde dans Paramètres."
-        >
-          Données locales · Sauvegarde
-        </Link>
-        <ThemeToggle />
-      </div>
+      <ThemeToggle />
+      <Link
+        href="/parametres#sauvegarde"
+        onClick={onNavigate}
+        className="block truncate px-3 text-[11px] text-muted-foreground hover:text-foreground"
+        title="Données enregistrées dans ce navigateur. Sauvegarde dans Paramètres."
+      >
+        Données locales · Sauvegarde
+      </Link>
     </div>
   );
 }

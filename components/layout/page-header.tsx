@@ -19,7 +19,7 @@ export function PageHeader({
     <div className={cn("animate-fade-up flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between", className)}>
       <div className="flex min-w-0 items-start gap-3.5">
         {Icon && (
-          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-white shadow-[0_6px_18px_-6px_oklch(0.66_0.21_38/70%)]">
+          <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-brand text-white shadow-[0_6px_18px_-6px_oklch(0.74_0.17_52/70%)]">
             <Icon className="size-5" />
           </div>
         )}
