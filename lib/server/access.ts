@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import { cloudEnabled } from "@/lib/server/supabase";
+import { codeMatches } from "@/lib/server/code";
 
 /**
  * Accès aux données partagées et au moteur : code d'accès obligatoire en ligne
@@ -14,7 +15,7 @@ export function checkCloudAccess(request: NextRequest): { error: string; status:
     if (process.env.VERCEL) return { error: "Ajoute la variable AGENT_ACCESS_CODE sur Vercel pour protéger tes données.", status: 503 };
     return null;
   }
-  if (request.headers.get("x-agent-code") !== expected) {
+  if (!codeMatches(request.headers.get("x-agent-code"), expected)) {
     return { error: "Code d'accès invalide : renseigne-le dans Paramètres → Équipe d'agents IA.", status: 401 };
   }
   return null;

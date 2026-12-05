@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { NextRequest } from "next/server";
 import type { Company, TaskAction, TeamSnapshot } from "@/lib/agent/types";
 import { costOf, recordCost, type CostAgent, type UsageLike } from "@/lib/server/costs";
+import { codeMatches } from "@/lib/server/code";
 
 /** Note le coût réel d'une réponse (sans jamais faire échouer l'appel). */
 function track(agent: CostAgent, res: { model: string; usage: UsageLike }) {
@@ -37,8 +38,8 @@ export function checkAccess(request: NextRequest, { needsAI = true }: { needsAI?
     }
     return null;
   }
-  if (request.headers.get("x-agent-code") !== expected) {
-    return { error: "Code d'accès IA invalide : renseigne-le dans Paramètres → Agent de prospection.", status: 401 };
+  if (!codeMatches(request.headers.get("x-agent-code"), expected)) {
+    return { error: "Code d'accès IA invalide : vérifie qu'il est identique à AGENT_ACCESS_CODE sur Vercel (Paramètres → Équipe d'agents IA, puis Enregistrer).", status: 401 };
   }
   return null;
 }
