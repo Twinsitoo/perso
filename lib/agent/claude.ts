@@ -46,8 +46,14 @@ export function checkAccess(request: NextRequest, { needsAI = true }: { needsAI?
 
 let client: Anthropic | null = null;
 function getClient() {
-  client ??= new Anthropic();
+  // Tolère une clé collée avec des espaces, retours à la ligne ou en plusieurs exemplaires
+  client ??= new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY?.trim().split(/s+/)[0] });
   return client;
+}
+
+/** Masque toute clé API qui se retrouverait dans un message d'erreur. */
+export function redactKeys(text: string) {
+  return text.replace(/sk-ant-[w-]+/g, "sk-ant-…");
 }
 
 export function apiErrorMessage(e: unknown) {

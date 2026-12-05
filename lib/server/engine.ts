@@ -1,4 +1,4 @@
-import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, type Enrichment } from "@/lib/agent/claude";
+import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, type Enrichment } from "@/lib/agent/claude";
 import { callQueue, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
 import type { AgentKey } from "@/lib/agent/types";
@@ -230,7 +230,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
             try {
               results.push({ id: p.id, e: await enrichCompany(prospectToCompany(p)) });
             } catch (e) {
-              if (!(e instanceof Error && e.message === "no-result")) console.error("lynx", p.company, e);
+              if (!(e instanceof Error && e.message === "no-result")) console.error("lynx", p.company, redactKeys(e instanceof Error ? e.message : String(e)));
             }
           }
         };
@@ -332,8 +332,8 @@ export async function runAgent(agent: EngineAgent, { force = false }: { force?: 
     });
     return { agent, ran: true, status: "idle", message: text || "À jour", created };
   } catch (e) {
-    const msg = e instanceof Error && !/^[A-Z]\w+Error$/.test(e.name) ? e.message : apiErrorMessage(e);
-    console.error("engine", agent, e);
+    const msg = redactKeys(e instanceof Error && !/^[A-Z]w+Error$/.test(e.name) ? e.message : apiErrorMessage(e));
+    console.error("engine", agent, redactKeys(e instanceof Error ? `${e.name}: ${e.message}` : String(e)));
     await log(agent, msg, "error").catch(() => null);
     await writeState(agent, {
       status: "error",
