@@ -169,8 +169,9 @@ export async function pull() {
     if (raw === lastPulled) return;
     lastPulled = raw;
     const code = local?.settings.agent?.access_code ?? "";
-    const merged: AppData = remote.settings.agent
-      ? { ...remote, settings: { ...remote.settings, agent: { ...remote.settings.agent, access_code: code } } }
+    // Le code d'accès ne quitte jamais cet appareil : on le garde, même si la base n'a pas encore de réglages d'agent
+    const merged: AppData = code
+      ? { ...remote, settings: { ...remote.settings, agent: { ...(remote.settings.agent ?? local?.settings.agent), access_code: code } as NonNullable<AppData["settings"]["agent"]> } }
       : remote;
     replaceLocal?.(merged);
   } catch {
