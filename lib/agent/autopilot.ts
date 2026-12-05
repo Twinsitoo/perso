@@ -8,7 +8,7 @@ import { lastPlanHints, makePlan } from "@/lib/agent/team";
 import type { AgentKey } from "@/lib/agent/types";
 import { todayYMD, toYMD } from "@/lib/format";
 import { AGENT_SOURCE, agentSettings, getData, runAgendaAgent, saveAgentSettings } from "@/lib/store";
-import { isCloud, syncMode } from "@/lib/sync";
+import { flushNow, isCloud, syncMode } from "@/lib/sync";
 
 /**
  * Pilote automatique : chaque agent a sa propre boucle et travaille dès qu'il a du travail,
@@ -466,6 +466,7 @@ export function startAutopilot() {
 export async function runNow(key?: AutoAgent): Promise<RunResult[]> {
   const keys = key ? [key] : AUTO_AGENTS;
   if (isCloud()) {
+    await flushNow(); // le serveur doit voir les derniers réglages (pilote activé, zone…)
     const results = await Promise.all(keys.map((k) => runOnServer(k, true)));
     return results.filter((r): r is RunResult => r !== null);
   }

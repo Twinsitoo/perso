@@ -207,6 +207,17 @@ export async function startSync() {
   window.addEventListener("focus", () => void pull());
 }
 
+/** Attend que les changements faits ici soient bien enregistrés dans la base (max 8 s). */
+export async function flushNow() {
+  if (snapshot.mode !== "cloud") return;
+  const until = Date.now() + 8000;
+  void flush();
+  while ((inFlight || (ready && !isEmptyDiff(pending))) && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 150));
+    if (!inFlight) void flush();
+  }
+}
+
 /** Après avoir saisi le code d'accès : on retente tout de suite. */
 export function retrySync() {
   void flush();
