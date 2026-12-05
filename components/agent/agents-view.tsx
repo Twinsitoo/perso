@@ -16,32 +16,32 @@ import { addDaysYMD, formatDate, todayYMD, toYMD } from "@/lib/format";
 import { AGENT_SOURCE, agentSettings, runAgendaAgent, updateTask, type AppData } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { useAgentStatus } from "./use-agent-status";
+import { PLANETS, Planet, SpaceBackdrop, Sun } from "./space";
 
-/* ---------- Géométrie du hub (viewBox 1000 × 600) ---------- */
+/* ---------- Géométrie du système (viewBox 1000 × 700) ---------- */
 
 const W = 1000;
-const H = 620;
-const CENTER = { x: 500, y: 270 };
-const POSITIONS: Record<string, { x: number; y: number }> = {
-  prospection: { x: 165, y: 120 },
-  coordonnees: { x: 835, y: 120 },
-  emails: { x: 150, y: 430 },
-  agenda: { x: 850, y: 430 },
-  appels: { x: 500, y: 535 },
+const H = 700;
+const SUN = { x: 500, y: 320 };
+/** Aplatissement des orbites (vue en perspective). */
+const TILT = 0.4;
+const POSITIONS: Record<Exclude<AgentKey, "chef">, { x: number; y: number }> = {
+  prospection: { x: 190, y: 150 },
+  coordonnees: { x: 800, y: 175 },
+  emails: { x: 175, y: 470 },
+  agenda: { x: 830, y: 455 },
+  appels: { x: 520, y: 565 },
 };
 
-/** Tentacule : courbe de Bézier du centre vers l'agent, avec une ondulation perpendiculaire. */
-function tentacle(to: { x: number; y: number }, wave: number) {
-  const dx = to.x - CENTER.x;
-  const dy = to.y - CENTER.y;
-  const len = Math.hypot(dx, dy) || 1;
-  const nx = -dy / len;
-  const ny = dx / len;
-  const a = 0.18 * len * wave;
-  const c1 = { x: CENTER.x + dx * 0.33 + nx * a, y: CENTER.y + dy * 0.33 + ny * a };
-  const c2 = { x: CENTER.x + dx * 0.66 - nx * a, y: CENTER.y + dy * 0.66 - ny * a };
-  return `M ${CENTER.x} ${CENTER.y} C ${c1.x.toFixed(1)} ${c1.y.toFixed(1)}, ${c2.x.toFixed(1)} ${c2.y.toFixed(1)}, ${to.x} ${to.y}`;
+/** Orbite (ellipse centrée sur le soleil) qui passe par la planète. */
+function orbitOf(p: { x: number; y: number }) {
+  const dx = p.x - SUN.x;
+  const dy = p.y - SUN.y;
+  const rx = Math.hypot(dx, dy / TILT);
+  return { rx, ry: rx * TILT };
 }
+
+const pct = (p: { x: number; y: number }) => ({ left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%` });
 
 function subscribeMotion(cb: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -228,28 +228,7 @@ export function AgentsView({ data }: { data: AppData }) {
   );
 }
 
-/* ---------- Avatar d'agent : sphère lumineuse à sa couleur ---------- */
-
-export function AgentOrb({ profile, size, className }: { profile: AgentProfile; size: number | string; className?: string }) {
-  const Icon = profile.icon;
-  const hex = profile.color.hex;
-  return (
-    <span
-      className={cn("relative grid shrink-0 place-items-center rounded-full text-white", className)}
-      style={{
-        width: size,
-        height: size,
-        background: `radial-gradient(circle at 32% 26%, color-mix(in oklab, ${hex} 40%, white) 0%, ${hex} 48%, color-mix(in oklab, ${hex} 62%, black) 100%)`,
-        boxShadow: `0 8px 22px -8px ${hex}, inset 0 1px 1px rgb(255 255 255 / 45%), inset 0 -3px 8px rgb(0 0 0 / 18%)`,
-      }}
-    >
-      <span aria-hidden className="absolute inset-x-[20%] top-[7%] h-[32%] rounded-full bg-gradient-to-b from-white/45 to-white/0" />
-      <Icon className="relative size-[46%] drop-shadow-[0_1px_1px_rgb(0_0_0/25%)]" strokeWidth={2.2} />
-    </span>
-  );
-}
-
-/* ---------- Le hub : salle de commande, Atlas au centre ---------- */
+/* ---------- Le système solaire : Atlas au centre, une planète par agent ---------- */
 
 type NodeTone = { dot: string; label: string; ping?: boolean };
 
@@ -266,84 +245,41 @@ function nodeTone(key: AgentKey, st: AgentStat, worker: WorkerState | null): Nod
   return { dot: "bg-white/40", label: "Prêt" };
 }
 
-function NodeCard({ a, st, tone, active }: { a: AgentProfile; st: AgentStat; tone: NodeTone; active: boolean }) {
+/** Rendu d'un astre : soleil pour Atlas, planète pour les autres. */
+export function AgentBody({ agent, animate, className }: { agent: AgentKey; animate: boolean; className?: string }) {
+  return agent === "chef" ? <Sun animate={animate} className={className} /> : <Planet agent={agent} animate={animate} className={className} />;
+}
+
+function StatusDot({ tone }: { tone: NodeTone }) {
   return (
-    <span
-      className={cn(
-        "relative flex flex-col gap-3 rounded-2xl border p-3.5 pt-4 text-left backdrop-blur-md transition-all duration-300",
-        "group-hover:-translate-y-0.5 group-hover:bg-white/[0.11] group-focus-visible:ring-2 group-focus-visible:ring-white/60",
-        active ? "bg-white/[0.12]" : "border-white/10 bg-white/[0.06]",
-      )}
-      style={
-        active
-          ? { borderColor: `${a.color.hex}aa`, boxShadow: `0 0 0 1px ${a.color.hex}55, 0 20px 50px -14px ${a.color.hex}` }
-          : { boxShadow: "0 16px 40px -18px rgb(0 0 0 / 80%)" }
-      }
-    >
-      <span aria-hidden className="absolute inset-x-5 -top-px h-px" style={{ background: `linear-gradient(90deg, transparent, ${a.color.hex}, transparent)` }} />
-      <span className="flex items-center gap-2.5">
-        <AgentOrb profile={a} size={38} />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[15px] leading-tight font-bold text-white">{a.name}</span>
-          <span className="block truncate text-[11px] text-white/60">{a.role}</span>
-        </span>
-      </span>
-      <span className="flex items-baseline gap-1.5">
-        <span className="text-[24px] leading-none font-extrabold text-white tabular-nums">{st.value}</span>
-        <span className="min-w-0 truncate text-[11px] text-white/55">{st.label}</span>
-      </span>
-      <span className="absolute -top-2.5 right-3 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-[oklch(0.2_0.03_270)] px-2 py-0.5 text-[9px] font-semibold tracking-wide text-white/80 uppercase shadow-sm">
-        <span className="relative flex size-1.5">
-          {tone.ping && <span className={cn("absolute inset-0 animate-ping rounded-full", tone.dot)} />}
-          <span className={cn("relative size-1.5 rounded-full", tone.dot)} />
-        </span>
-        {tone.label}
-      </span>
+    <span className="relative flex size-1.5 shrink-0">
+      {tone.ping && <span className={cn("absolute inset-0 animate-ping rounded-full", tone.dot)} />}
+      <span className={cn("relative size-1.5 rounded-full", tone.dot)} />
     </span>
   );
 }
 
-function AtlasCore({ stat, active, selected }: { stat: AgentStat; active: boolean; selected: boolean }) {
-  const ring = "clamp(118px, 24cqw, 196px)";
-  const orb = "clamp(84px, 16cqw, 132px)";
+/** Étiquette sous un astre : emblème, nom, état, chiffre clé. */
+function BodyLabel({ a, st, tone, active }: { a: AgentProfile; st: AgentStat; tone: NodeTone; active: boolean }) {
+  const Icon = a.icon;
+  const tint = `color-mix(in oklab, ${a.color.hex} 45%, white)`;
   return (
-    <span className="flex flex-col items-center gap-2.5">
-      <span className="relative grid place-items-center" style={{ width: ring, height: ring }}>
-        <span className="animate-pulse-ring absolute rounded-full bg-orange-400/30" style={{ width: orb, height: orb }} />
-        <span className="animate-pulse-ring absolute rounded-full bg-amber-300/25 [animation-delay:1.2s]" style={{ width: orb, height: orb }} />
-        {/* anneau arc-en-ciel : une teinte par agent */}
-        <span
-          aria-hidden
-          className="animate-spin-slower absolute inset-0 rounded-full opacity-80"
-          style={{
-            background: "conic-gradient(from 0deg, #fb923c00, #fb923c, #8b5cf6, #0ea5e9, #10b981, #f43f5e, #f59e0b, #fb923c00)",
-            WebkitMask: "radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px))",
-            mask: "radial-gradient(farthest-side, transparent calc(100% - 2px), black calc(100% - 2px))",
-          }}
-        />
-        <span aria-hidden className="absolute inset-[9%] rounded-full border border-dashed border-white/15" />
-        <span
-          className={cn("relative grid place-items-center rounded-full text-white transition-transform duration-300 group-hover:scale-105", selected && "scale-105")}
-          style={{
-            width: orb,
-            height: orb,
-            background: "radial-gradient(circle at 32% 24%, #fed7aa 0%, #fb923c 42%, #ea580c 78%, #9a3412 100%)",
-            boxShadow: `0 0 0 ${selected ? 4 : 0}px rgb(251 146 60 / 35%), 0 0 60px -6px rgb(251 146 60 / 75%), inset 0 2px 2px rgb(255 255 255 / 45%), inset 0 -10px 24px rgb(124 45 18 / 45%)`,
-          }}
-        >
-          <span aria-hidden className="absolute inset-x-[22%] top-[7%] h-[30%] rounded-full bg-gradient-to-b from-white/50 to-white/0" />
-          <span className="relative flex flex-col items-center">
-            <CHIEF.icon className={cn("size-[clamp(20px,4cqw,32px)] drop-shadow", active && "animate-bounce")} />
-            <span className="mt-0.5 text-[clamp(13px,2.2cqw,18px)] leading-none font-extrabold tracking-tight drop-shadow">Atlas</span>
-          </span>
+    <span className="flex flex-col items-center gap-1">
+      <span
+        className="inline-flex items-center gap-1.5 rounded-full border bg-black/45 py-1 pr-2.5 pl-1.5 whitespace-nowrap backdrop-blur-md transition-colors"
+        style={{ borderColor: active ? `${a.color.hex}cc` : "rgb(255 255 255 / 12%)", boxShadow: active ? `0 0 24px -6px ${a.color.hex}` : undefined }}
+      >
+        <span className="grid size-5 place-items-center rounded-full" style={{ background: `${a.color.hex}33`, color: tint }}>
+          <Icon className="size-3.5" />
+        </span>
+        <span className="text-[13px] font-bold text-white">{a.name}</span>
+        <span className="flex items-center gap-1 text-[9px] font-semibold tracking-wider text-white/55 uppercase">
+          <StatusDot tone={tone} />
+          {tone.label}
         </span>
       </span>
-      <span className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.07] px-3 py-1 text-[11px] whitespace-nowrap text-white/75 backdrop-blur-md">
-        <span className="font-semibold text-orange-300">Agent mère</span>
-        <span className="text-white/30">·</span>
-        <span className="tabular-nums">
-          {stat.value} {stat.label}
-        </span>
+      <span className="text-[11px] whitespace-nowrap text-white/60 drop-shadow">
+        <span className="font-bold text-white tabular-nums">{st.value}</span> {st.label}
       </span>
     </span>
   );
@@ -367,37 +303,20 @@ function Hub({
   autoLabel: string | null;
 }) {
   const reduced = useReducedMotion();
+  const animate = !reduced;
   const chiefStat = stats.chef;
-  const chiefActive = busy || chiefStat.state === "working";
   const workerOf = (k: AgentKey) => (workers && isAuto(k) ? workers[k] : null);
+  const chiefTone: NodeTone = busy || chiefStat.state === "working" ? { dot: "bg-sky-400", label: "Coordonne", ping: true } : { dot: "bg-orange-400", label: "Agent mère" };
+  const planets = team.filter((a): a is AgentProfile & { key: Exclude<AgentKey, "chef"> } => a.key !== "chef");
 
   return (
-    <section className="scene-night relative isolate overflow-hidden rounded-3xl border border-white/10 text-white shadow-lift [container-type:inline-size]">
-      {/* Décor : aurores aux couleurs des agents, étoiles, sol quadrillé */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-        {team.map((a, i) => {
-          const pos = POSITIONS[a.key];
-          return (
-            <span
-              key={a.key}
-              className="animate-aurora absolute size-[42%] rounded-full opacity-[0.28] mix-blend-screen blur-3xl"
-              style={{ left: `${(pos.x / W) * 100 - 21}%`, top: `${(pos.y / H) * 100 - 30}%`, background: a.color.hex, animationDelay: `${-i * 3}s` }}
-            />
-          );
-        })}
-        <span className="animate-aurora absolute top-[10%] left-[30%] size-[40%] rounded-full bg-orange-500 opacity-30 mix-blend-screen blur-3xl [animation-delay:-7s]" />
-        <div className="scene-stars animate-twinkle absolute inset-0" />
-        <div className="scene-stars animate-twinkle absolute inset-0 rotate-180 [animation-delay:-3s]" />
-        <div className="absolute inset-x-[-25%] bottom-0 h-[55%]">
-          <div className="scene-floor size-full" />
-        </div>
-        <div className="absolute inset-0 bg-[radial-gradient(70%_60%_at_50%_45%,transparent,oklch(0.12_0.03_270/70%))]" />
-      </div>
+    <section className="relative isolate overflow-hidden rounded-3xl border border-white/10 text-white shadow-lift [container-type:inline-size]">
+      <SpaceBackdrop animate={animate} />
 
       <div className="relative flex items-center justify-between px-5 pt-4">
-        <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] text-white/60 uppercase">
+        <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] text-white/60 uppercase">
           <span className="h-px w-5 bg-gradient-to-r from-transparent to-orange-400" />
-          Centre de commande
+          Système Atlas
         </p>
         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-md">
           <span className="relative flex size-1.5">
@@ -408,110 +327,162 @@ function Hub({
         </span>
       </div>
 
-      {/* Grand écran : constellation */}
-      <div className="relative mx-auto hidden aspect-[1000/620] w-full max-w-[1100px] md:block">
+      {/* Grand écran : le système solaire */}
+      <div className="relative mx-auto hidden aspect-[1000/700] w-full max-w-[1100px] md:block">
         <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" aria-hidden>
           <defs>
-            {team.map((a) => (
-              <linearGradient key={a.key} id={`grad-${a.key}`} gradientUnits="userSpaceOnUse" x1={CENTER.x} y1={CENTER.y} x2={POSITIONS[a.key].x} y2={POSITIONS[a.key].y}>
-                <stop offset="0%" stopColor={CHIEF.color.hex} />
-                <stop offset="100%" stopColor={a.color.hex} />
+            {planets.map((a) => (
+              <linearGradient key={a.key} id={`beam-${a.key}`} gradientUnits="userSpaceOnUse" x1={SUN.x} y1={SUN.y} x2={POSITIONS[a.key].x} y2={POSITIONS[a.key].y}>
+                <stop offset="0%" stopColor="#fdba74" stopOpacity="0.7" />
+                <stop offset="100%" stopColor={a.color.hex} stopOpacity="0.9" />
               </linearGradient>
             ))}
-            <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
-              <feGaussianBlur stdDeviation="5" />
-            </filter>
           </defs>
 
-          <circle cx={CENTER.x} cy={CENTER.y} r={175} fill="none" stroke="white" strokeOpacity={0.06} strokeWidth={1} />
-          <circle cx={CENTER.x} cy={CENTER.y} r={250} fill="none" stroke="white" strokeOpacity={0.035} strokeWidth={1} />
-
-          {team.map((a, i) => {
-            const pos = POSITIONS[a.key];
-            const st = stats[a.key];
+          {/* orbites */}
+          {planets.map((a, i) => {
+            const { rx, ry } = orbitOf(POSITIONS[a.key]);
             const active = selected === a.key;
-            const working = st.state === "working";
-            const d1 = tentacle(pos, i % 2 ? 1 : -1);
-            const d2 = tentacle(pos, i % 2 ? -0.6 : 0.6);
-            const dur = working ? 1.4 : 3 + i * 0.35;
+            const path = `M ${SUN.x - rx} ${SUN.y} A ${rx} ${ry} 0 1 1 ${SUN.x + rx} ${SUN.y} A ${rx} ${ry} 0 1 1 ${SUN.x - rx} ${SUN.y}`;
             return (
-              <g key={a.key} opacity={active || working ? 1 : 0.75}>
-                <path d={d1} fill="none" stroke={a.color.hex} strokeOpacity={active ? 0.55 : 0.3} strokeWidth={active ? 16 : 10} strokeLinecap="round" filter="url(#glow)">
-                  {!reduced && <animate attributeName="d" dur={`${5 + i}s`} repeatCount="indefinite" values={`${d1};${d2};${d1}`} />}
-                </path>
-                <path id={`tentacle-${a.key}`} d={d1} fill="none" stroke={`url(#grad-${a.key})`} strokeWidth={active ? 3.5 : 2.5} strokeLinecap="round">
-                  {!reduced && <animate attributeName="d" dur={`${5 + i}s`} repeatCount="indefinite" values={`${d1};${d2};${d1}`} />}
-                </path>
-                <path
-                  d={d1}
+              <g key={a.key}>
+                <ellipse
+                  cx={SUN.x}
+                  cy={SUN.y}
+                  rx={rx}
+                  ry={ry}
                   fill="none"
-                  stroke="white"
-                  strokeOpacity={0.9}
-                  strokeWidth={1.25}
-                  strokeDasharray="4 20"
-                  strokeLinecap="round"
-                  className={reduced ? undefined : "animate-dash"}
-                  style={{ animationDuration: working ? "0.6s" : "1.6s" }}
-                >
-                  {!reduced && <animate attributeName="d" dur={`${5 + i}s`} repeatCount="indefinite" values={`${d1};${d2};${d1}`} />}
-                </path>
-                {!reduced &&
-                  [0, 0.5].map((offset) => (
-                    <circle key={offset} r={working ? 5 : 3.5} fill="white" style={{ filter: `drop-shadow(0 0 6px ${a.color.hex})` }}>
-                      <animateMotion dur={`${dur}s`} begin={`${offset * dur}s`} repeatCount="indefinite" keyPoints="0;1" keyTimes="0;1" calcMode="linear">
-                        <mpath href={`#tentacle-${a.key}`} />
-                      </animateMotion>
-                      <animate attributeName="opacity" dur={`${dur}s`} begin={`${offset * dur}s`} repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.15;0.85;1" />
-                    </circle>
-                  ))}
+                  stroke={active ? a.color.hex : "white"}
+                  strokeOpacity={active ? 0.55 : 0.09}
+                  strokeWidth={active ? 1.6 : 1}
+                  strokeDasharray={i % 2 ? "2 7" : undefined}
+                />
+                {animate && (
+                  <circle r="2" fill={a.color.hex} style={{ filter: `drop-shadow(0 0 4px ${a.color.hex})` }}>
+                    <animateMotion dur={`${70 + i * 18}s`} repeatCount="indefinite" path={path} />
+                  </circle>
+                )}
               </g>
+            );
+          })}
+
+          {/* liaisons : Atlas parle à chaque agent */}
+          {planets.map((a, i) => {
+            const p = POSITIONS[a.key];
+            const working = stats[a.key].state === "working" || workerOf(a.key)?.status === "working";
+            const active = selected === a.key;
+            return (
+              <line
+                key={a.key}
+                x1={SUN.x}
+                y1={SUN.y}
+                x2={p.x}
+                y2={p.y}
+                stroke={`url(#beam-${a.key})`}
+                strokeOpacity={active || working ? 0.75 : 0.22}
+                strokeWidth={active || working ? 1.6 : 1}
+                strokeDasharray="3 12"
+                strokeLinecap="round"
+                className={animate ? "animate-dash" : undefined}
+                style={{ animationDuration: working ? "0.6s" : `${1.6 + i * 0.2}s` }}
+              />
             );
           })}
         </svg>
 
+        {/* Atlas, le soleil */}
         <button
           type="button"
           onClick={() => onSelect("chef")}
           className="group absolute -translate-x-1/2 -translate-y-1/2 outline-none"
-          style={{ left: `${(CENTER.x / W) * 100}%`, top: `${(CENTER.y / H) * 100}%` }}
+          style={{ ...pct(SUN), width: "clamp(150px, 27cqw, 270px)" }}
           aria-label="Atlas, agent mère"
           aria-pressed={selected === "chef"}
         >
-          <AtlasCore stat={chiefStat} active={chiefActive} selected={selected === "chef"} />
+          <span className="block transition-transform duration-500 group-hover:scale-105 group-focus-visible:scale-105">
+            <Sun animate={animate} className="block w-full" />
+          </span>
+          <span className="absolute top-[78%] left-1/2 -translate-x-1/2">
+            <BodyLabel a={CHIEF} st={chiefStat} tone={chiefTone} active={selected === "chef"} />
+          </span>
         </button>
 
-        {team.map((a, i) => {
-          const pos = POSITIONS[a.key];
+        {/* Les planètes */}
+        {planets.map((a, i) => {
+          const spec = PLANETS[a.key];
           const st = stats[a.key];
+          const tone = nodeTone(a.key, st, workerOf(a.key));
+          const active = selected === a.key;
           return (
             <button
               key={a.key}
               type="button"
               onClick={() => onSelect(a.key)}
               className="group absolute -translate-x-1/2 -translate-y-1/2 outline-none"
-              style={{ left: `${(pos.x / W) * 100}%`, top: `${(pos.y / H) * 100}%`, width: "clamp(132px, 24cqw, 200px)" }}
+              style={{ ...pct(POSITIONS[a.key]), width: `calc(${spec.scale} * clamp(100px, 19cqw, 190px))` }}
               aria-label={`${a.name}, ${a.role}`}
-              aria-pressed={selected === a.key}
+              aria-pressed={active}
             >
-              <span className="animate-float block" style={{ animationDelay: `${i * 0.6}s` }}>
-                <NodeCard a={a} st={st} tone={nodeTone(a.key, st, workerOf(a.key))} active={selected === a.key} />
+              <span className="animate-float relative block" style={{ animationDelay: `${i * 0.7}s` }}>
+                {tone.ping && <span className="animate-pulse-ring absolute inset-[22%] rounded-full" style={{ background: `${a.color.hex}55` }} />}
+                {active && (
+                  <span
+                    aria-hidden
+                    className="animate-spin-slow absolute inset-[14%] rounded-full border-2 border-dashed"
+                    style={{ borderColor: `${a.color.hex}aa` }}
+                  />
+                )}
+                <span className="block transition-transform duration-500 group-hover:scale-110 group-focus-visible:scale-110">
+                  <Planet agent={a.key} animate={animate} className="block w-full" />
+                </span>
+              </span>
+              <span className="absolute top-[80%] left-1/2 -translate-x-1/2">
+                <BodyLabel a={a} st={st} tone={tone} active={active} />
               </span>
             </button>
           );
         })}
       </div>
 
-      {/* Petit écran : Atlas puis l'équipe en grille */}
-      <div className="relative space-y-4 p-4 md:hidden">
-        <button type="button" onClick={() => onSelect("chef")} className="group flex w-full justify-center outline-none [container-type:inline-size]" aria-label="Atlas, agent mère">
-          <AtlasCore stat={chiefStat} active={chiefActive} selected={selected === "chef"} />
+      {/* Petit écran : le soleil puis les planètes en liste */}
+      <div className="relative space-y-3 p-4 md:hidden">
+        <button type="button" onClick={() => onSelect("chef")} className="group mx-auto flex w-full flex-col items-center gap-1 outline-none" aria-pressed={selected === "chef"}>
+          <Sun animate={animate} className="w-44" />
+          <span className="-mt-6">
+            <BodyLabel a={CHIEF} st={chiefStat} tone={chiefTone} active={selected === "chef"} />
+          </span>
         </button>
-        <div className="grid grid-cols-2 gap-3">
-          {team.map((a, i) => (
-            <button key={a.key} type="button" onClick={() => onSelect(a.key)} className={cn("group outline-none", team.length % 2 === 1 && i === team.length - 1 && "col-span-2")} aria-pressed={selected === a.key}>
-              <NodeCard a={a} st={stats[a.key]} tone={nodeTone(a.key, stats[a.key], workerOf(a.key))} active={selected === a.key} />
-            </button>
-          ))}
+        <div className="grid grid-cols-2 gap-2.5 pt-2">
+          {planets.map((a, i) => {
+            const st = stats[a.key];
+            const tone = nodeTone(a.key, st, workerOf(a.key));
+            const active = selected === a.key;
+            return (
+              <button
+                key={a.key}
+                type="button"
+                onClick={() => onSelect(a.key)}
+                aria-pressed={active}
+                className={cn(
+                  "flex items-center gap-2 rounded-2xl border bg-white/[0.05] p-2 text-left outline-none backdrop-blur-md",
+                  planets.length % 2 === 1 && i === planets.length - 1 && "col-span-2",
+                )}
+                style={{ borderColor: active ? `${a.color.hex}cc` : "rgb(255 255 255 / 10%)" }}
+              >
+                <Planet agent={a.key} animate={animate} className="size-16 shrink-0" />
+                <span className="min-w-0">
+                  <span className="block text-[14px] font-bold">{a.name}</span>
+                  <span className="flex items-center gap-1 text-[9px] font-semibold tracking-wider text-white/55 uppercase">
+                    <StatusDot tone={tone} />
+                    {tone.label}
+                  </span>
+                  <span className="block truncate text-[11px] text-white/60">
+                    <span className="font-bold text-white">{st.value}</span> {st.label}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </section>
@@ -542,6 +513,8 @@ function AgentPanel({
   paused: boolean;
 }) {
   const [working, setWorking] = useState(false);
+  const reduced = useReducedMotion();
+  const Icon = profile.icon;
   const missing = missingContacts(data);
 
   async function runLynx() {
@@ -622,16 +595,20 @@ function AgentPanel({
 
   return (
     <aside className="animate-fade-up flex flex-col overflow-hidden rounded-3xl border bg-card shadow-soft">
-      <div className="scene-night relative isolate overflow-hidden px-5 pt-5 pb-4 text-white">
+      <div className="relative isolate overflow-hidden px-5 pt-4 pb-4 text-white">
+        <SpaceBackdrop animate={!reduced} density={70} />
         <span
           aria-hidden
-          className="animate-aurora absolute -top-1/2 -right-1/4 -z-10 size-[110%] rounded-full opacity-40 mix-blend-screen blur-3xl"
+          className="absolute -top-1/3 -left-1/4 -z-10 size-[90%] rounded-full opacity-35 mix-blend-screen blur-3xl"
           style={{ background: profile.color.hex }}
         />
-        <div aria-hidden className="scene-stars animate-twinkle absolute inset-0 -z-10" />
-        <div className="flex items-center gap-3.5">
-          <AgentOrb profile={profile} size={56} />
+        <div className="flex items-center gap-3">
+          <AgentBody agent={profile.key} animate={!reduced} className={profile.key === "chef" ? "-my-4 -ml-3 size-28 shrink-0" : "-my-3 -ml-2 size-24 shrink-0"} />
           <div className="min-w-0">
+            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-white/50 uppercase">
+              <Icon className="size-3.5" style={{ color: `color-mix(in oklab, ${profile.color.hex} 50%, white)` }} />
+              {profile.key === "chef" ? "Soleil" : "Planète"}
+            </p>
             <p className="text-xl leading-tight font-extrabold tracking-tight">{profile.name}</p>
             <p className="text-xs font-semibold" style={{ color: `color-mix(in oklab, ${profile.color.hex} 55%, white)` }}>
               {profile.role}

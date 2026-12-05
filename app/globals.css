@@ -202,6 +202,10 @@
   .animate-twinkle {
     animation: twinkle 6s ease-in-out infinite alternate;
   }
+  .animate-shooting {
+    animation: shooting 11s ease-in infinite;
+    opacity: 0;
+  }
   /* Salle de commande des agents : nuit profonde, étoiles, sol quadrillé */
   .scene-night {
     background:
@@ -245,6 +249,20 @@
   }
   100% {
     transform: translate3d(-5%, 4%, 0) scale(0.95);
+  }
+}
+@keyframes shooting {
+  0%,
+  88% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) rotate(-28deg);
+  }
+  90% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-420px, 230px, 0) rotate(-28deg);
   }
 }
 @keyframes twinkle {
@@ -299,7 +317,8 @@
   .animate-spin-slow,
   .animate-spin-slower,
   .animate-aurora,
-  .animate-twinkle {
+  .animate-twinkle,
+  .animate-shooting {
     animation: none;
   }
 }

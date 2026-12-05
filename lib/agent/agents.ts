@@ -1,4 +1,4 @@
-import { CalendarClock, Crown, PenLine, Phone, Radar, ScanSearch, type LucideIcon } from "lucide-react";
+import { AtlasEmblem, ChronoEmblem, LynxEmblem, PlumeEmblem, ScoutEmblem, YouEmblem, type Emblem } from "@/lib/agent/emblems";
 import type { AgentKey } from "@/lib/agent/types";
 
 /**
@@ -14,7 +14,7 @@ export type AgentProfile = {
   skills: string[];
   /** Couleurs : pastille, fond doux, texte, trait du hub (hex). */
   color: { solid: string; soft: string; text: string; ring: string; hex: string };
-  icon: LucideIcon;
+  icon: Emblem;
   href: string;
 };
 
@@ -33,7 +33,7 @@ export const CHIEF: AgentProfile = {
     ring: "ring-orange-200 dark:ring-orange-500/30",
     hex: "#fb923c",
   },
-  icon: Crown,
+  icon: AtlasEmblem,
   href: "/agents",
 };
 
@@ -53,7 +53,7 @@ export const AGENTS: AgentProfile[] = [
       ring: "ring-violet-200 dark:ring-violet-500/30",
       hex: "#8b5cf6",
     },
-    icon: Radar,
+    icon: ScoutEmblem,
     href: "/recherche",
   },
   {
@@ -71,7 +71,7 @@ export const AGENTS: AgentProfile[] = [
       ring: "ring-sky-200 dark:ring-sky-500/30",
       hex: "#0ea5e9",
     },
-    icon: ScanSearch,
+    icon: LynxEmblem,
     href: "/recherche",
   },
   {
@@ -89,7 +89,7 @@ export const AGENTS: AgentProfile[] = [
       ring: "ring-rose-200 dark:ring-rose-500/30",
       hex: "#f43f5e",
     },
-    icon: PenLine,
+    icon: PlumeEmblem,
     href: "/emails",
   },
   {
@@ -107,7 +107,7 @@ export const AGENTS: AgentProfile[] = [
       ring: "ring-emerald-200 dark:ring-emerald-500/30",
       hex: "#10b981",
     },
-    icon: CalendarClock,
+    icon: ChronoEmblem,
     href: "/agenda",
   },
 ];
@@ -130,7 +130,7 @@ export const YOU: AgentProfile = {
     ring: "ring-amber-200 dark:ring-amber-500/30",
     hex: "#f59e0b",
   },
-  icon: Phone,
+  icon: YouEmblem,
   href: "/prospects",
 };
 
