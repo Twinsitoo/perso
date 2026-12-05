@@ -52,6 +52,8 @@ type Memory = {
   sectorIndex: number;
   done: number;
   tried: string[];
+  /** Version des règles de Lynx : quand elles changent, il refait les fiches déjà vues. */
+  rule?: number;
   /** Secteurs qu'Atlas a confiés à Scout. */
   hints?: { sector: string; count: number }[];
 };
@@ -68,16 +70,20 @@ export type StateRow = {
 
 export type RunResult = { agent: EngineAgent; ran: boolean; status: EngineStatus; message: string; created?: number };
 
+/** 2 = le téléphone est obligatoire (les fiches vues avant n'ont pas été cherchées pour leur numéro). */
+const LYNX_RULE = 2;
+
 function freshMemory(prev?: Memory | null): Memory {
   return { day: todayYMD(), runs: 0, sectorIndex: prev?.sectorIndex ?? 0, done: 0, tried: prev?.tried.slice(-500) ?? [], hints: [] };
 }
 
 function currentMemory(row: StateRow | undefined, agent: EngineAgent): Memory {
   const m = row?.memory;
-  if (!m || !Array.isArray(m.tried)) return freshMemory();
+  if (!m || !Array.isArray(m.tried)) return { ...freshMemory(), rule: LYNX_RULE };
+  if (agent === "coordonnees" && m.rule !== LYNX_RULE) return { ...m, tried: [], rule: LYNX_RULE };
   if (m.day === todayYMD()) return m;
   // Lynx garde la liste de ce qu'il a déjà tenté ; Plume repart de zéro chaque jour
-  return agent === "coordonnees" ? freshMemory(m) : { ...freshMemory(m), tried: [] };
+  return agent === "coordonnees" ? { ...freshMemory(m), rule: LYNX_RULE } : { ...freshMemory(m), tried: [] };
 }
 
 async function readStates(): Promise<StateRow[]> {
@@ -239,6 +245,13 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
           }
         };
         await Promise.all(Array.from({ length: LYNX_PARALLEL }, () => worker()));
+        // panne de l'IA : ces fiches seront retentées plus tard au lieu d'être oubliées
+        const failed = list.map((p) => p.id).filter((id) => !settled.includes(id));
+        if (failed.length) {
+          m.tried = m.tried.filter((id) => !failed.includes(id));
+          await saveMemory();
+          if (failed.length === list.length) throw new Error("Lynx n'a pas pu joindre l'IA, nouvel essai au prochain passage.");
+        }
         found += results.filter((r) => r.e.phone).length;
         const removed = await mutate((d) => {
           const enriched = results.reduce((acc, r) => applyEnrichmentOp(acc, r.id, r.e), d);
