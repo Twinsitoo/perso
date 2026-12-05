@@ -141,7 +141,11 @@ export function CallList({ data }: { data: AppData }) {
                 </span>
 
                 {hook && (
-                  <p className="line-clamp-3 rounded-xl bg-violet-50 px-3 py-2 text-xs text-violet-900 dark:bg-violet-500/10 dark:text-violet-200" title={hook}>
+                  <p
+                    tabIndex={0}
+                    aria-label="Accroche de Scout (fais défiler pour tout lire)"
+                    className="max-h-24 overflow-y-auto overscroll-contain rounded-xl bg-violet-50 px-3 py-2 text-xs leading-relaxed text-violet-900 [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:outline-none dark:bg-violet-500/10 dark:text-violet-200"
+                  >
                     <span className="font-bold">Accroche de Scout · </span>
                     {hook}
                   </p>
