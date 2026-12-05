@@ -157,6 +157,22 @@ export function applyEnrichmentOp(
 }
 
 /**
+ * Lynx n'a pas trouvé de numéro : le prospect passe en « Perdu » avec un motif clair.
+ * Rien n'est supprimé, on peut le remettre en cours à la main.
+ */
+export function setAsideWithoutPhoneOp(d: AppData, ids: string[], reason: string): { data: AppData; count: number } {
+  const lost = d.settings.stages.find((s) => s.type === "lost")?.key;
+  if (!lost || !ids.length) return { data: d, count: 0 };
+  const targets = new Set(d.prospects.filter((p) => ids.includes(p.id) && !p.phone).map((p) => p.id));
+  if (!targets.size) return { data: d, count: 0 };
+  let prospects = d.prospects;
+  for (const id of targets) {
+    prospects = patchProspect({ ...d, prospects }, id, (p) => ({ ...p, stage: lost, lost_reason: reason, next_follow_up: null, next_call_at: null }));
+  }
+  return { data: { ...d, prospects }, count: targets.size };
+}
+
+/**
  * Chrono : programme une relance pour chaque prospect en cours qui n'en a pas,
  * et nettoie l'agenda des prospects signés ou perdus.
  */

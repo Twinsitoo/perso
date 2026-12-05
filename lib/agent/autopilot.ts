@@ -2,12 +2,12 @@
 
 import { useSyncExternalStore } from "react";
 import { draftFor, enrichProspects, fetchStatus, prospectAuto, type AgentStatus } from "@/lib/agent/client";
-import { emailQueue, missingContacts, reserveCount } from "@/lib/agent/queues";
+import { agentAddedToday, emailQueue, missingContacts, reserveCount } from "@/lib/agent/queues";
 import { SECTORS } from "@/lib/agent/sectors";
 import { lastPlanHints, makePlan } from "@/lib/agent/team";
 import type { AgentKey } from "@/lib/agent/types";
-import { todayYMD, toYMD } from "@/lib/format";
-import { AGENT_SOURCE, agentSettings, getData, runAgendaAgent, saveAgentSettings } from "@/lib/store";
+import { todayYMD } from "@/lib/format";
+import { agentSettings, getData, runAgendaAgent, saveAgentSettings } from "@/lib/store";
 import { flushNow, isCloud, syncMode } from "@/lib/sync";
 
 /**
@@ -223,7 +223,7 @@ function check(key: AutoAgent): Check {
       return data.plan?.date === today ? { work: false, message: "Plan du jour établi" } : { work: true };
     case "prospection": {
       if (!zone) return { work: false, message: "Zone de prospection à renseigner", blocked: true };
-      const addedToday = data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today).length;
+      const addedToday = agentAddedToday(data);
       if (addedToday >= agent.daily_leads) return { work: false, message: `Objectif du jour atteint (${addedToday})` };
       if (m.scoutRuns >= LIMITS.scoutRuns) return { work: false, message: "Assez de recherches pour aujourd'hui" };
       const reserve = reserveCount(data);
@@ -261,8 +261,7 @@ async function perform(key: AutoAgent): Promise<{ text: string; more: boolean }>
       return { text: `Plan du jour prêt : ${plural(plan.tasks.length, "tâche")} pour toi`, more: false };
     }
     case "prospection": {
-      const today = todayYMD();
-      const addedToday = data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today).length;
+      const addedToday = agentAddedToday(data);
       const keys = agent.sectors.length ? agent.sectors : SECTORS.map((s) => s.key);
       const hint = lastPlanHints[m.scoutRuns];
       const sector = hint && keys.includes(hint.sector) ? hint.sector : keys[m.sectorIndex % keys.length];

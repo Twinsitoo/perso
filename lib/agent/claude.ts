@@ -215,7 +215,10 @@ export async function enrichCompany(c: Company): Promise<Enrichment> {
 
 ${describe(c)}${c.address ? ` | adresse : ${c.address}` : ""}
 
+PRIORITÉ ABSOLUE : le numéro de téléphone fixe du standard ou du cabinet. Sans numéro, la fiche ne sert à rien : concentre tes recherches dessus avant tout le reste.
+
 Règles :
+- Cherche le numéro sur le site officiel (page contact, mentions légales, pied de page) et, à défaut, sur les annuaires publics (Pages Jaunes, fiche Google de l'établissement, Doctolib pour un cabinet de santé).
 - Une fois le site officiel trouvé, ouvre sa page contact ou ses mentions légales avec web_fetch : c'est là que figurent le téléphone et l'email.
 - Vérifie que le site correspond bien à cette entreprise (même nom, même ville ou même SIREN). En cas de doute, laisse vide.
 - Ne relève aucune donnée personnelle (email ou portable nominatif d'un salarié ou du dirigeant).

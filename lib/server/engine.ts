@@ -1,9 +1,8 @@
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, type Enrichment } from "@/lib/agent/claude";
-import { callQueue, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
+import { NO_PHONE_REASON, agentAddedToday, callQueue, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
 import type { AgentKey } from "@/lib/agent/types";
 import {
-  AGENT_SOURCE,
   addCompaniesOp,
   addDraftsOp,
   agendaOp,
@@ -11,10 +10,11 @@ import {
   applyEnrichmentOp,
   buildSnapshot,
   plural,
+  setAsideWithoutPhoneOp,
   toPlan,
   type AppData,
 } from "@/lib/core/data";
-import { todayYMD, toYMD } from "@/lib/format";
+import { todayYMD } from "@/lib/format";
 import { loadData, mutate } from "@/lib/server/data";
 import { searchCompanies } from "@/lib/server/sirene";
 import { insert, patch, removeWhere, selectAll, upsert } from "@/lib/server/supabase";
@@ -111,7 +111,7 @@ function check(agent: EngineAgent, data: AppData, m: Memory): Check {
       return data.plan?.date === today ? { work: false, status: "idle", message: "Plan du jour établi" } : { work: true };
     case "prospection": {
       if (!zone) return { work: false, status: "blocked", message: "Zone de prospection à renseigner" };
-      const added = data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today).length;
+      const added = agentAddedToday(data);
       if (added >= s.daily_leads) return { work: false, status: "idle", message: `Objectif du jour atteint (${added})` };
       if (m.runs >= LIMITS.scoutRuns) return { work: false, status: "idle", message: "Assez de recherches pour aujourd'hui" };
       const reserve = reserveCount(data);
@@ -165,7 +165,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
 
     case "prospection": {
       const today = todayYMD();
-      const added = data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today).length;
+      const added = agentAddedToday(data);
       const keys = s.sectors.length ? s.sectors : SECTORS.map((x) => x.key);
       const chef = (await readStates()).find((r) => r.agent === "chef")?.memory;
       const hint = chef?.day === today ? chef.hints?.[m.runs] : undefined;
@@ -213,6 +213,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
     case "coordonnees": {
       let tried = 0;
       let found = 0;
+      let setAside = 0;
       let current = data;
       while (Date.now() - started < BUDGET_MS && m.done < LIMITS.lynxPerDay) {
         const list = missingContacts(current)
@@ -224,22 +225,33 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         tried += list.length;
         await saveMemory();
         const results: { id: string; e: Enrichment }[] = [];
+        const settled: string[] = []; // fiches réellement cherchées (hors panne de l'IA)
         const queue = [...list];
         const worker = async () => {
           for (let p = queue.shift(); p; p = queue.shift()) {
             try {
               results.push({ id: p.id, e: await enrichCompany(prospectToCompany(p)) });
+              settled.push(p.id);
             } catch (e) {
-              if (!(e instanceof Error && e.message === "no-result")) console.error("lynx", p.company, redactKeys(e instanceof Error ? e.message : String(e)));
+              if (e instanceof Error && e.message === "no-result") settled.push(p.id);
+              else console.error("lynx", p.company, redactKeys(e instanceof Error ? e.message : String(e)));
             }
           }
         };
         await Promise.all(Array.from({ length: LYNX_PARALLEL }, () => worker()));
-        found += results.filter((r) => r.e.phone || r.e.email).length;
-        await mutate((d) => ({ data: results.reduce((acc, r) => applyEnrichmentOp(acc, r.id, r.e), d), result: null }));
+        found += results.filter((r) => r.e.phone).length;
+        const removed = await mutate((d) => {
+          const enriched = results.reduce((acc, r) => applyEnrichmentOp(acc, r.id, r.e), d);
+          const r = setAsideWithoutPhoneOp(enriched, settled, NO_PHONE_REASON);
+          return { data: r.data, result: r.count };
+        });
+        setAside += removed;
         current = (await loadData()) ?? current;
       }
-      return { text: tried ? `Coordonnées trouvées pour ${found} sur ${tried}` : "", created: found };
+      return {
+        text: tried ? `Numéro trouvé pour ${found} sur ${tried}${setAside ? ` · ${setAside} sans numéro écarté${setAside > 1 ? "s" : ""}` : ""}` : "",
+        created: found,
+      };
     }
 
     case "emails": {

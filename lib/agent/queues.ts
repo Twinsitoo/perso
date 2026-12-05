@@ -1,4 +1,5 @@
 import { todayYMD, toYMD } from "@/lib/format";
+import { AGENT_SOURCE } from "@/lib/core/data";
 import type { AppData } from "@/lib/store";
 import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
@@ -7,7 +8,7 @@ import type { Prospect } from "@/types/database";
  * Files de travail de l'équipe d'agents, calculées à partir des données du pipeline :
  * - à appeler : prospects avec téléphone (nouveaux ou relance due) ;
  * - à contacter par email : nouveaux prospects avec email mais sans téléphone ;
- * - coordonnées manquantes : nouveaux prospects sans téléphone ni email.
+ * - numéro manquant : nouveaux prospects sans téléphone (le numéro est obligatoire).
  */
 const PRIORITY = { haute: 0, moyenne: 1, basse: 2 } as const;
 
@@ -49,9 +50,19 @@ export function emailQueue(data: AppData): Prospect[] {
   return data.prospects.filter((p) => !p.is_demo && p.stage === first && p.email && !p.phone && !handled.has(p.id)).sort(byPriority);
 }
 
+/** Le téléphone est obligatoire : Lynx cherche le numéro de tout nouveau prospect qui n'en a pas. */
 export function missingContacts(data: AppData): Prospect[] {
   const first = firstStage(data);
-  return data.prospects.filter((p) => !p.is_demo && p.stage === first && !p.email && !p.phone && !p.website).sort(byPriority);
+  return data.prospects.filter((p) => !p.is_demo && p.stage === first && !p.phone).sort(byPriority);
+}
+
+/** Motif posé sur les prospects écartés faute de numéro (ils passent en « Perdu », rien n'est supprimé). */
+export const NO_PHONE_REASON = "Pas de numéro trouvé";
+
+/** Prospects ajoutés aujourd'hui par Scout qui comptent pour l'objectif du jour (ceux écartés faute de numéro ne comptent pas). */
+export function agentAddedToday(data: AppData) {
+  const today = todayYMD();
+  return data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today && p.lost_reason !== NO_PHONE_REASON).length;
 }
 
 /**
@@ -59,7 +70,7 @@ export function missingContacts(data: AppData): Prospect[] {
  * démonstration ne comptent pas : sinon Scout croit sa réserve pleine et ne cherche rien.
  */
 export function reserveCount(data: AppData) {
-  return callQueue(data).filter((p) => !p.is_demo).length + emailQueue(data).length + missingContacts(data).length;
+  return callQueue(data).filter((p) => !p.is_demo).length + missingContacts(data).length;
 }
 
 /** Reconstruit une fiche entreprise à partir d'un prospect (pour les appels IA). */
