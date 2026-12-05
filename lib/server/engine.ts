@@ -102,7 +102,8 @@ async function log(agent: AgentKey, text: string, tone: "info" | "success" | "er
 
 type Check = { work: true } | { work: false; message: string; status: EngineStatus };
 
-function check(agent: EngineAgent, data: AppData, m: Memory): Check {
+/** force = relance demandée par toi (« Lancer maintenant ») : pas de plafond ni d'objectif du jour. */
+function check(agent: EngineAgent, data: AppData, m: Memory, force = false): Check {
   const s = agentSettings(data.settings);
   if (!s.autopilot && agent !== "agenda") return { work: false, status: "off", message: "Pilote automatique coupé" };
   if (s.autopilot_paused.includes(agent)) return { work: false, status: "paused", message: "En pause" };
@@ -114,9 +115,10 @@ function check(agent: EngineAgent, data: AppData, m: Memory): Check {
   switch (agent) {
     case "chef":
       if (!zone) return { work: false, status: "blocked", message: "Zone de prospection à renseigner" };
-      return data.plan?.date === today ? { work: false, status: "idle", message: "Plan du jour établi" } : { work: true };
+      return !force && data.plan?.date === today ? { work: false, status: "idle", message: "Plan du jour établi" } : { work: true };
     case "prospection": {
       if (!zone) return { work: false, status: "blocked", message: "Zone de prospection à renseigner" };
+      if (force) return { work: true };
       const added = agentAddedToday(data);
       if (added >= s.daily_leads) return { work: false, status: "idle", message: `Objectif du jour atteint (${added})` };
       if (m.runs >= LIMITS.scoutRuns) return { work: false, status: "idle", message: "Assez de recherches pour aujourd'hui" };
@@ -125,13 +127,13 @@ function check(agent: EngineAgent, data: AppData, m: Memory): Check {
       return { work: true };
     }
     case "coordonnees": {
-      if (m.done >= LIMITS.lynxPerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
+      if (!force && m.done >= LIMITS.lynxPerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
       return missingContacts(data).some((p) => !m.tried.includes(p.id))
         ? { work: true }
         : { work: false, status: "idle", message: "Toutes les fiches sont à jour" };
     }
     case "emails": {
-      if (m.done >= LIMITS.plumePerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
+      if (!force && m.done >= LIMITS.plumePerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
       return emailQueue(data).some((p) => !m.tried.includes(p.id))
         ? { work: true }
         : { work: false, status: "idle", message: "Aucun email à rédiger" };
@@ -143,7 +145,7 @@ function check(agent: EngineAgent, data: AppData, m: Memory): Check {
 
 type Done = { text: string; created: number };
 
-async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory: () => Promise<void>): Promise<Done> {
+async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory: () => Promise<void>, force = false): Promise<Done> {
   const s = agentSettings(data.settings);
   const started = Date.now();
 
@@ -200,7 +202,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         .map((c) => ({ ...c, ...(bySiren.get(c.siren) ?? {}) }))
         .filter((c) => (c.score ?? 0) >= 55)
         .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-        .slice(0, Math.max(1, s.daily_leads - added));
+        .slice(0, force ? s.daily_leads : Math.max(1, s.daily_leads - added));
       const { count } = await mutate((d) => {
         const r = addCompaniesOp(d, best);
         return { data: r.data, result: r };
@@ -221,7 +223,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
       let found = 0;
       let setAside = 0;
       let current = data;
-      while (Date.now() - started < BUDGET_MS && m.done < LIMITS.lynxPerDay) {
+      while (Date.now() - started < BUDGET_MS && (force || m.done < LIMITS.lynxPerDay)) {
         const list = missingContacts(current)
           .filter((p) => !m.tried.includes(p.id))
           .slice(0, LYNX_PARALLEL);
@@ -270,7 +272,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
     case "emails": {
       let created = 0;
       let current = data;
-      while (Date.now() - started < BUDGET_MS && m.done < LIMITS.plumePerDay) {
+      while (Date.now() - started < BUDGET_MS && (force || m.done < LIMITS.plumePerDay)) {
         const list = emailQueue(current)
           .filter((p) => p.email && !m.tried.includes(p.id))
           .slice(0, 5);
@@ -322,7 +324,7 @@ export async function runAgent(agent: EngineAgent, { force = false }: { force?: 
   const lockedUntil = row?.locked_until ? Date.parse(row.locked_until) : 0;
   if (lockedUntil > now) return { agent, ran: false, status: "working", message: row?.message || "Déjà au travail" };
 
-  const c = check(agent, data, m);
+  const c = check(agent, data, m, force);
   if (!c.work) {
     if (row?.status !== c.status || row?.message !== c.message) {
       // Une erreur récente reste affichée jusqu'à la fin de sa pause
@@ -345,7 +347,7 @@ export async function runAgent(agent: EngineAgent, { force = false }: { force?: 
   if (!claimed.length) return { agent, ran: false, status: "working", message: "Déjà au travail" };
 
   try {
-    const { text, created } = await perform(agent, data, m, () => writeState(agent, { memory: m }));
+    const { text, created } = await perform(agent, data, m, () => writeState(agent, { memory: m }), force);
     if (text) await log(agent, text, "success");
     await writeState(agent, {
       status: "idle",
