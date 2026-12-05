@@ -1,15 +1,23 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { NextRequest } from "next/server";
 import type { Company, TaskAction, TeamSnapshot } from "@/lib/agent/types";
+import { costOf, recordCost, type CostAgent, type UsageLike } from "@/lib/server/costs";
+
+/** Note le coût réel d'une réponse (sans jamais faire échouer l'appel). */
+function track(agent: CostAgent, res: { model: string; usage: UsageLike }) {
+  return recordCost(agent, costOf(res.model, res.usage)).catch(() => undefined);
+}
 
 /**
  * Agent IA de prospection (côté serveur uniquement : la clé API n'est jamais envoyée au navigateur).
  * Variables d'environnement :
  *   ANTHROPIC_API_KEY   clé API Claude (console.anthropic.com)
  *   AGENT_ACCESS_CODE   code d'accès aux fonctions IA, obligatoire en ligne (l'app n'a pas de connexion)
- *   ANTHROPIC_MODEL     modèle (facultatif, par défaut claude-opus-5-5)
+ *   ANTHROPIC_MODEL       modèle pour le plan d'Atlas et les emails de Plume (par défaut claude-opus-5-5)
+ *   ANTHROPIC_FAST_MODEL  modèle rapide et économe pour Scout et Lynx (par défaut claude-sonnet-5-5)
  */
 const MODEL = process.env.ANTHROPIC_MODEL || "claude-opus-5-5";
+const FAST_MODEL = process.env.ANTHROPIC_FAST_MODEL || "claude-sonnet-5-5";
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
 export function aiEnabled() {
@@ -97,15 +105,28 @@ function describe(c: Company) {
     .join(" | ");
 }
 
+/** Analyse par paquets de 5 envoyés en même temps : bien plus rapide, même coût. */
 export async function analyseCompanies(companies: Company[], offer: string): Promise<Analysis[]> {
+  const chunks: Company[][] = [];
+  for (let i = 0; i < companies.length; i += 5) chunks.push(companies.slice(i, i + 5));
+  const results = await Promise.allSettled(chunks.map((c) => analyseChunk(c, offer)));
+  const ok = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
+  if (!ok.length) {
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    throw failed?.reason ?? new Error("Analyse impossible.");
+  }
+  return ok;
+}
+
+async function analyseChunk(companies: Company[], offer: string): Promise<Analysis[]> {
   const message = await getClient()
     .beta.messages.stream({
-      model: MODEL,
-      max_tokens: 32000,
+      model: FAST_MODEL,
+      max_tokens: 8000,
       betas: [FALLBACK_BETA],
       fallbacks: "default",
       system: SYSTEM,
-      output_config: { effort: "medium", format: { type: "json_schema", schema: analysisSchema } },
+      output_config: { effort: "low", format: { type: "json_schema", schema: analysisSchema } },
       messages: [
         {
           role: "user",
@@ -127,6 +148,7 @@ ${companies.map(describe).join("\n")}
       ],
     })
     .finalMessage();
+  await track("prospection", message);
 
   if (message.stop_reason === "refusal") throw new Error("refusal");
   const text = message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
@@ -195,23 +217,26 @@ Règles :
     },
   ];
 
-  for (let turn = 0; turn < 6; turn++) {
+  for (let turn = 0; turn < 5; turn++) {
     const res = await anthropic.beta.messages
       .stream({
-        model: MODEL,
-        max_tokens: 16000,
+        model: FAST_MODEL,
+        max_tokens: 8000,
         betas: [FALLBACK_BETA],
         fallbacks: "default",
         system: SYSTEM,
+        // les tours suivants relisent les pages déjà lues : en cache, elles coûtent 20 fois moins
+        cache_control: { type: "ephemeral" },
         output_config: { effort: "low" },
         tools: [
-          { type: "web_search_20260209", name: "web_search", max_uses: 4, user_location: { type: "approximate", country: "FR" } },
-          { type: "web_fetch_20260209", name: "web_fetch", max_uses: 3 },
+          { type: "web_search_20260209", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "FR" } },
+          { type: "web_fetch_20260209", name: "web_fetch", max_uses: 2, max_content_tokens: 6000 },
           saveTool,
         ],
         messages,
       })
       .finalMessage();
+    await track("coordonnees", res);
 
     if (res.stop_reason === "refusal") throw new Error("refusal");
 
@@ -293,6 +318,7 @@ ${items.map((x) => `id ${x.id} | ${describe(x.company)}${x.company.idea ? ` | id
       ],
     })
     .finalMessage();
+  await track("emails", message);
 
   if (message.stop_reason === "refusal") throw new Error("refusal");
   const text = message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
@@ -368,6 +394,7 @@ Règles :
       ],
     })
     .finalMessage();
+  await track("chef", message);
 
   if (message.stop_reason === "refusal") throw new Error("refusal");
   const text = message.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");

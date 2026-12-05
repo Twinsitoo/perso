@@ -43,6 +43,8 @@ const ERROR_BACKOFF = 10 * 60_000;
 const LOCK_MS = 6 * 60_000;
 /** Temps de travail max par appel (la fonction Vercel s'arrête à 300 s). */
 const BUDGET_MS = 170_000;
+/** Fiches cherchées en même temps par Lynx. */
+const LYNX_PARALLEL = 5;
 
 type Memory = {
   day: string;
@@ -181,8 +183,10 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         page: 1 + Math.floor(Math.random() * 3),
       });
       if (!search.ok) throw new Error(search.error);
-      const companies = search.body.companies;
-      if (!companies.length) return { text: `Rien trouvé en ${sector.label}, je change de secteur`, created: 0 };
+      // on n'analyse (et ne paie) que les entreprises qui ne sont pas déjà dans le CRM
+      const known = new Set(data.prospects.map((p) => p.siren).filter(Boolean));
+      const companies = search.body.companies.filter((c) => !known.has(c.siren));
+      if (!companies.length) return { text: `Rien de nouveau en ${sector.label}, je change de secteur`, created: 0 };
 
       const analyses = await analyseCompanies(companies, s.offer);
       const bySiren = new Map(analyses.map((a) => [a.siren, a]));
@@ -213,7 +217,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
       while (Date.now() - started < BUDGET_MS && m.done < LIMITS.lynxPerDay) {
         const list = missingContacts(current)
           .filter((p) => !m.tried.includes(p.id))
-          .slice(0, 4);
+          .slice(0, LYNX_PARALLEL);
         if (!list.length) break;
         m.tried.push(...list.map((p) => p.id));
         m.done += list.length;
@@ -230,7 +234,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
             }
           }
         };
-        await Promise.all([worker(), worker()]);
+        await Promise.all(Array.from({ length: LYNX_PARALLEL }, () => worker()));
         found += results.filter((r) => r.e.phone || r.e.email).length;
         await mutate((d) => ({ data: results.reduce((acc, r) => applyEnrichmentOp(acc, r.id, r.e), d), result: null }));
         current = (await loadData()) ?? current;

@@ -3,7 +3,7 @@
 import { prospectToCompany } from "@/lib/agent/queues";
 import type { AgentSettings, Company, EmailDraft, SearchResponse } from "@/lib/agent/types";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
-import { addCompaniesAsProspects, addDrafts, applyEnrichment, markDraftSent } from "@/lib/store";
+import { addCompaniesAsProspects, addDrafts, applyEnrichment, getData, markDraftSent } from "@/lib/store";
 import type { Prospect } from "@/types/database";
 
 /** Actions des agents côté navigateur : elles appellent les routes serveur puis mettent à jour les données locales. */
@@ -83,7 +83,7 @@ export async function enrichProspects(prospects: Prospect[], agent: AgentSetting
       }
     }
   }
-  await Promise.all([worker(), worker()]);
+  await Promise.all(Array.from({ length: 5 }, () => worker()));
   return found;
 }
 
@@ -108,7 +108,9 @@ export async function prospectAuto(
   const res = await fetch(`/api/entreprises?${params}`);
   const json = await res.json();
   if (!res.ok) throw new Error(json.error ?? "Recherche impossible.");
-  const companies = (json as SearchResponse).companies;
+  // on n'analyse (et ne paie) que les entreprises qui ne sont pas déjà dans le CRM
+  const known = new Set((getData()?.prospects ?? []).map((p) => p.siren).filter(Boolean));
+  const companies = (json as SearchResponse).companies.filter((c) => !known.has(c.siren));
   if (!companies.length) return { added: [], sector: s.label };
 
   const { analyses } = await postJSON<{ analyses: { siren: string; score: number; reason: string; idea: string; hook: string }[] }>(

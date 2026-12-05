@@ -160,7 +160,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
     if (!todo.length) return;
     setEnriching((s) => new Set([...s, ...todo.map((c) => c.siren)]));
     let found = 0;
-    // 2 recherches en parallèle maximum
+    // 5 recherches en parallèle
     const queue = [...todo];
     async function worker() {
       for (let c = queue.shift(); c; c = queue.shift()) {
@@ -180,7 +180,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
         }
       }
     }
-    await Promise.all([worker(), worker()]);
+    await Promise.all(Array.from({ length: 5 }, () => worker()));
     if (todo.length > 1) toast.success(`Coordonnées trouvées pour ${found} entreprise${found > 1 ? "s" : ""} sur ${todo.length}`);
   }
 

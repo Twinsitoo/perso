@@ -69,7 +69,7 @@ Chaque agent a un nom. Ils sont déclarés dans `lib/agent/agents.ts` : pour en 
 | **Chrono** | Agenda | Programme les relances, les rappels et les RDV ; tourne tout seul à chaque ouverture de l'app |
 | **Toi** | Appels & closing | La liste d'appels (onglet Prospects) et la validation des emails |
 
-Tous les agents IA utilisent Claude (modèle `claude-opus-5-5` par défaut, variable `ANTHROPIC_MODEL` pour changer). Chrono n'utilise pas d'IA : ses règles sont fixes (tableau ci-dessous).
+Les agents IA utilisent Claude : `claude-sonnet-5-5` (rapide et économe) pour Scout et Lynx, `claude-opus-5-5` pour le plan d'Atlas et les emails de Plume (variables `ANTHROPIC_FAST_MODEL` et `ANTHROPIC_MODEL` pour changer). Le coût réel de chaque appel est compté et affiché sur la page Agents (carte « Coût de l'IA »). Chrono n'utilise pas d'IA : ses règles sont fixes (tableau ci-dessous).
 
 ### Pilote automatique (activé par défaut)
 
@@ -178,7 +178,8 @@ Variables d'environnement (Vercel → projet → Settings → Environment Variab
 |---|---|
 | `ANTHROPIC_API_KEY` | Clé API Claude, à créer sur [console.anthropic.com](https://console.anthropic.com) (facturation à l'usage) |
 | `AGENT_ACCESS_CODE` | Code de ton choix, **obligatoire en ligne** : l'app n'a pas de connexion, ce code empêche les visiteurs d'utiliser ta clé. Saisis le même dans Paramètres → Équipe d'agents IA. |
-| `ANTHROPIC_MODEL` | Facultatif, par défaut `claude-opus-5-5` |
+| `ANTHROPIC_MODEL` | Facultatif, modèle d'Atlas et Plume, par défaut `claude-opus-5-5` |
+| `ANTHROPIC_FAST_MODEL` | Facultatif, modèle de Scout et Lynx, par défaut `claude-sonnet-5-5` |
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Envoi des emails depuis ton Gmail (voir ci-dessus) |
 
 Ordre de grandeur : quelques centimes pour analyser une page de 25 entreprises ou rédiger 10 emails, quelques centimes par entreprise pour la recherche de coordonnées (recherches web incluses). Une journée lancée par le chef coûte en général moins d'un euro. Les fallbacks côté serveur sont activés : si le modèle refuse une requête, l'API la relance sur un autre modèle.

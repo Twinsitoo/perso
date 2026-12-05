@@ -17,6 +17,7 @@ import { AGENT_SOURCE, agentSettings, runAgendaAgent, updateTask, type AppData }
 import { cn } from "@/lib/utils";
 import { useAgentStatus } from "./use-agent-status";
 import { PLANETS, Planet, SpaceBackdrop, Sun } from "./space";
+import { CostCard } from "./cost-card";
 
 /* ---------- Géométrie du système (viewBox 1000 × 700) ---------- */
 
@@ -222,7 +223,10 @@ export function AgentsView({ data }: { data: AppData }) {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <PlanCard plan={lastPlan} isToday={!!plan} />
-        <ActivityFeed log={auto.log} />
+        <div className="flex flex-col gap-6">
+          <CostCard code={settings.access_code} />
+          <ActivityFeed log={auto.log} />
+        </div>
       </div>
     </div>
   );

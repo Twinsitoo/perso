@@ -68,7 +68,7 @@ export async function loadData(): Promise<AppData | null> {
     selectAll<Prospect>("prospects", "select=*&order=created_at.desc"),
     selectAll<Interaction>("interactions", "select=*&order=occurred_at.desc"),
     selectAll<DraftRow>("drafts", "select=*&order=created_at.desc"),
-    selectAll<KV>("app_state", "select=key,value"),
+    selectAll<KV>("app_state", "select=key,value&key=in.(settings,plan)"),
   ]);
   const settings = kv.find((x) => x.key === "settings")?.value as Settings | undefined;
   if (!settings) return null;
