@@ -10,7 +10,7 @@ import { AGENTS, CHIEF, YOU, agentProfile, type AgentProfile } from "@/lib/agent
 import { enrichProspects } from "@/lib/agent/client";
 import { callQueue, emailQueue, missingContacts } from "@/lib/agent/queues";
 import { makePlan, runPlan } from "@/lib/agent/team";
-import { AUTO_AGENTS, runNow, setAutopilot, togglePause, useAutopilot, type AutoAgent, type AutopilotSnapshot, type WorkerState } from "@/lib/agent/autopilot";
+import { AUTO_AGENTS, runNow as runNowRaw, setAutopilot, togglePause, useAutopilot, type AutoAgent, type AutopilotSnapshot, type WorkerState } from "@/lib/agent/autopilot";
 import type { AgentKey, TeamTask } from "@/lib/agent/types";
 import { addDaysYMD, formatDate, todayYMD, toYMD } from "@/lib/format";
 import { AGENT_SOURCE, agentSettings, runAgendaAgent, updateTask, type AppData } from "@/lib/store";
@@ -18,6 +18,18 @@ import { cn } from "@/lib/utils";
 import { useAgentStatus } from "./use-agent-status";
 import { PLANETS, Planet, SpaceBackdrop, Sun } from "./space";
 import { CostCard } from "./cost-card";
+
+/** Lance les agents et dit à l'utilisateur ce que chacun a fait (ou pourquoi il n'a rien fait). */
+async function runNow(key?: AutoAgent) {
+  const results = await runNowRaw(key);
+  for (const r of results) {
+    const name = agentProfile(r.agent).name;
+    const text = `${name} : ${r.message || (r.ran ? "terminé" : "rien à faire pour l'instant")}`;
+    if (r.error) toast.error(text);
+    else if (r.ran) toast.success(text);
+    else toast(text);
+  }
+}
 
 /* ---------- Géométrie du système (viewBox 1000 × 700) ---------- */
 

@@ -1,5 +1,5 @@
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, type Enrichment } from "@/lib/agent/claude";
-import { callQueue, emailQueue, missingContacts, prospectToCompany } from "@/lib/agent/queues";
+import { callQueue, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
 import type { AgentKey } from "@/lib/agent/types";
 import {
@@ -114,7 +114,7 @@ function check(agent: EngineAgent, data: AppData, m: Memory): Check {
       const added = data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today).length;
       if (added >= s.daily_leads) return { work: false, status: "idle", message: `Objectif du jour atteint (${added})` };
       if (m.runs >= LIMITS.scoutRuns) return { work: false, status: "idle", message: "Assez de recherches pour aujourd'hui" };
-      const reserve = callQueue(data).length + emailQueue(data).length + missingContacts(data).length;
+      const reserve = reserveCount(data);
       if (reserve >= s.daily_leads * 2) return { work: false, status: "idle", message: `Réserve pleine (${reserve} à contacter)` };
       return { work: true };
     }

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { draftFor, enrichProspects, fetchStatus, prospectAuto, type AgentStatus } from "@/lib/agent/client";
-import { callQueue, emailQueue, missingContacts } from "@/lib/agent/queues";
+import { emailQueue, missingContacts, reserveCount } from "@/lib/agent/queues";
 import { SECTORS } from "@/lib/agent/sectors";
 import { lastPlanHints, makePlan } from "@/lib/agent/team";
 import type { AgentKey } from "@/lib/agent/types";
@@ -226,7 +226,7 @@ function check(key: AutoAgent): Check {
       const addedToday = data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today).length;
       if (addedToday >= agent.daily_leads) return { work: false, message: `Objectif du jour atteint (${addedToday})` };
       if (m.scoutRuns >= LIMITS.scoutRuns) return { work: false, message: "Assez de recherches pour aujourd'hui" };
-      const reserve = callQueue(data).length + emailQueue(data).length + missingContacts(data).length;
+      const reserve = reserveCount(data);
       if (reserve >= agent.daily_leads * 2) return { work: false, message: `Réserve pleine (${reserve} à contacter)` };
       return { work: true };
     }
@@ -408,17 +408,22 @@ function applyEngine(e: EngineSnapshot) {
   emit({ engine: "cloud", workers, log: e.log, n8nLastSeen: e.n8n_last_seen, n8nAlive });
 }
 
-async function runOnServer(key: AutoAgent, force: boolean) {
-  if (cloudBusy.has(key)) return;
+export type RunResult = { agent: AutoAgent; ran: boolean; message: string; error?: boolean };
+
+async function runOnServer(key: AutoAgent, force: boolean): Promise<RunResult | null> {
+  if (cloudBusy.has(key)) return { agent: key, ran: false, message: "Déjà au travail" };
   cloudBusy.add(key);
   setWorker(key, { status: "working", message: "Au travail…" });
   try {
-    await fetch(`/api/engine/run?agent=${key}${force ? "&force=1" : ""}`, {
+    const res = await fetch(`/api/engine/run?agent=${key}${force ? "&force=1" : ""}`, {
       method: "POST",
       headers: { "x-agent-code": code(), "x-trigger": "app" },
     });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) return { agent: key, ran: false, message: json.error ?? "Le serveur n'a pas répondu.", error: true };
+    return { agent: key, ran: Boolean(json.ran), message: json.message ?? "", error: json.status === "error" || json.status === "blocked" };
   } catch {
-    // le prochain tour réessaiera
+    return { agent: key, ran: false, message: "Serveur injoignable.", error: true };
   } finally {
     cloudBusy.delete(key);
     const e = await fetchEngine();
@@ -457,17 +462,18 @@ export function startAutopilot() {
   window.addEventListener("beforeunload", releaseLock);
 }
 
-/** Relance tout de suite un agent (ou tous), sans attendre son délai. */
-export function runNow(key?: AutoAgent) {
+/** Relance tout de suite un agent (ou tous), sans attendre son délai. En mode serveur, renvoie ce que chacun a fait. */
+export async function runNow(key?: AutoAgent): Promise<RunResult[]> {
   const keys = key ? [key] : AUTO_AGENTS;
   if (isCloud()) {
-    for (const k of keys) void runOnServer(k, true);
-    return;
+    const results = await Promise.all(keys.map((k) => runOnServer(k, true)));
+    return results.filter((r): r is RunResult => r !== null);
   }
   const workers = { ...snapshot.workers };
   for (const k of keys) workers[k] = { ...workers[k], nextAt: 0 };
   emit({ workers });
   void tick();
+  return [];
 }
 
 export function setAutopilot(on: boolean) {

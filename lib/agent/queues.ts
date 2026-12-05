@@ -46,12 +46,20 @@ export function callQueue(data: AppData): Prospect[] {
 export function emailQueue(data: AppData): Prospect[] {
   const first = firstStage(data);
   const handled = new Set(data.drafts.map((x) => x.prospect_id));
-  return data.prospects.filter((p) => p.stage === first && p.email && !p.phone && !handled.has(p.id)).sort(byPriority);
+  return data.prospects.filter((p) => !p.is_demo && p.stage === first && p.email && !p.phone && !handled.has(p.id)).sort(byPriority);
 }
 
 export function missingContacts(data: AppData): Prospect[] {
   const first = firstStage(data);
-  return data.prospects.filter((p) => p.stage === first && !p.email && !p.phone && !p.website).sort(byPriority);
+  return data.prospects.filter((p) => !p.is_demo && p.stage === first && !p.email && !p.phone && !p.website).sort(byPriority);
+}
+
+/**
+ * Prospects réels déjà en attente (à appeler, à écrire, à compléter). Les fiches de
+ * démonstration ne comptent pas : sinon Scout croit sa réserve pleine et ne cherche rien.
+ */
+export function reserveCount(data: AppData) {
+  return callQueue(data).filter((p) => !p.is_demo).length + emailQueue(data).length + missingContacts(data).length;
 }
 
 /** Reconstruit une fiche entreprise à partir d'un prospect (pour les appels IA). */
