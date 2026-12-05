@@ -409,8 +409,28 @@ function applyEngine(e: EngineSnapshot) {
 
 export type RunResult = { agent: AutoAgent; ran: boolean; message: string; error?: boolean };
 
+const inFlight = new Map<AutoAgent, Promise<RunResult | null>>();
+
+/**
+ * Un passage automatique en cours ne doit pas avaler ta relance :
+ * « Lancer maintenant » attend qu'il finisse, puis part quand même (sans limites).
+ */
 async function runOnServer(key: AutoAgent, force: boolean): Promise<RunResult | null> {
-  if (cloudBusy.has(key)) return { agent: key, ran: false, message: "Déjà au travail" };
+  const running = inFlight.get(key);
+  if (running) {
+    if (!force) return { agent: key, ran: false, message: "Déjà au travail" };
+    await running.catch(() => null);
+  }
+  const p = callServer(key, force);
+  inFlight.set(key, p);
+  try {
+    return await p;
+  } finally {
+    if (inFlight.get(key) === p) inFlight.delete(key);
+  }
+}
+
+async function callServer(key: AutoAgent, force: boolean): Promise<RunResult | null> {
   cloudBusy.add(key);
   setWorker(key, { status: "working", message: "Au travail…" });
   try {
