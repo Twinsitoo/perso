@@ -332,7 +332,7 @@ export async function runAgent(agent: EngineAgent, { force = false }: { force?: 
     });
     return { agent, ran: true, status: "idle", message: text || "À jour", created };
   } catch (e) {
-    const msg = redactKeys(e instanceof Error && !/^[A-Z]w+Error$/.test(e.name) ? e.message : apiErrorMessage(e));
+    const msg = redactKeys(e instanceof Error && !/^[A-Z]\w+Error$/.test(e.name) ? e.message : apiErrorMessage(e));
     console.error("engine", agent, redactKeys(e instanceof Error ? `${e.name}: ${e.message}` : String(e)));
     await log(agent, msg, "error").catch(() => null);
     await writeState(agent, {
