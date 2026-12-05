@@ -24,6 +24,7 @@ export async function POST(request: NextRequest) {
     if (trigger === "n8n") await markTrigger("n8n");
     const agents = which === "all" ? ENGINE_AGENTS : [which];
     const results = await Promise.all(agents.map((a) => runAgent(a, { force })));
+    for (const r of results) console.log(`[moteur] ${r.agent} · ${r.ran ? "a travaillé" : "rien fait"} · ${r.status} · ${r.message}`);
     if (which === "all" || which === "agenda") await pruneLog().catch(() => null);
     return NextResponse.json(which === "all" ? { results } : results[0]);
   } catch (e) {
