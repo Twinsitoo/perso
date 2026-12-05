@@ -90,3 +90,8 @@ alter table drafts enable row level security;
 alter table app_state enable row level security;
 alter table engine_state enable row level security;
 alter table agent_log enable row level security;
+
+-- Le serveur (clé secrète = rôle service_role) lit et écrit toutes les tables.
+-- Les projets Supabase récents ne donnent plus ces droits automatiquement.
+grant usage on schema public to service_role;
+grant select, insert, update, delete on prospects, interactions, drafts, app_state, engine_state, agent_log to service_role;
