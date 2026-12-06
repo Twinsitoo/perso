@@ -180,6 +180,8 @@ export type Enrichment = {
   email: string | null;
   linkedin_url: string | null;
   summary: string | null;
+  /** Samedi d'après Google Maps : « ouvert 09:00–12:00 », « fermé », ou absent si inconnu. */
+  saturday?: string | null;
 };
 
 const saveTool = {
@@ -210,7 +212,7 @@ function clean(v: unknown, re?: RegExp) {
 export async function enrichCompany(c: Company): Promise<Enrichment> {
   // D'abord Google Maps : plus fiable et moins cher pour le numéro, qui est ce qui compte
   const google = await findPhoneOnGoogle(c);
-  if (google) return { website: google.website, phone: google.phone, email: null, linkedin_url: null, summary: null };
+  if (google) return { website: google.website, phone: google.phone, email: null, linkedin_url: null, summary: null, saturday: google.saturday };
 
   const anthropic = getClient();
   const messages: Anthropic.Beta.BetaMessageParam[] = [

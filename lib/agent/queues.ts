@@ -1,5 +1,5 @@
 import { todayYMD, toYMD } from "@/lib/format";
-import { AGENT_SOURCE } from "@/lib/core/data";
+import { AGENT_SOURCE, openOnSaturday } from "@/lib/core/data";
 import type { AppData } from "@/lib/store";
 import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
@@ -41,7 +41,19 @@ export function callQueue(data: AppData): Prospect[] {
       const fresh = p.stage === first && !p.next_follow_up && !emailed.has(p.id);
       return callDue || followDue || fresh;
     })
+    // Le samedi : seulement les prospects ouverts ce jour-là (et les rappels que tu as fixés à aujourd'hui)
+    .filter((p) => !isSaturday(today) || openOnSaturday(p) === true || (p.next_call_at && toYMD(p.next_call_at) === today))
     .sort(byPriority);
+}
+
+export function isSaturday(ymd: string) {
+  return new Date(`${ymd}T12:00:00Z`).getUTCDay() === 6;
+}
+
+/** Prospects en cours avec un numéro mais dont on ne connaît pas encore les horaires du samedi. */
+export function hoursMissing(data: AppData): Prospect[] {
+  const open = openKeys(data);
+  return data.prospects.filter((p) => !p.is_demo && open.has(p.stage) && p.phone && openOnSaturday(p) === null).sort(byPriority);
 }
 
 export function emailQueue(data: AppData): Prospect[] {

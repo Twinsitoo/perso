@@ -17,7 +17,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { Label } from "@/components/ui/label";
-import { callQueue } from "@/lib/agent/queues";
+import { callQueue, isSaturday } from "@/lib/agent/queues";
+import { SATURDAY_PREFIX } from "@/lib/core/data";
 import { addBusinessDaysYMD, formatDate, formatTime, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
 import { CALL_OUTCOMES, logCall, type AppData, type CallOutcome } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,11 @@ const OUTCOME_TONE: Record<CallOutcome, string> = {
 
 function hookOf(p: Prospect) {
   return p.needs?.split("\n").find((l) => l.startsWith("Accroche : "))?.slice(11) ?? null;
+}
+
+/** Horaires du samedi relevés sur Google (« ouvert 09:00–12:00 » / « fermé »), null si inconnus. */
+function saturdayOf(p: Prospect) {
+  return p.needs?.split("\n").find((l) => l.startsWith(SATURDAY_PREFIX))?.slice(SATURDAY_PREFIX.length) ?? null;
 }
 
 function reasonOf(p: Prospect) {
@@ -81,7 +87,11 @@ export function CallList({ data }: { data: AppData }) {
           </span>
           <span>
             <span className="block text-[15px] font-bold">À appeler aujourd&apos;hui</span>
-            <span className="block text-xs text-muted-foreground">Atlas t&apos;a gardé ceux qui ont un numéro. Note le résultat : Chrono met l&apos;agenda à jour.</span>
+            <span className="block text-xs text-muted-foreground">
+              {isSaturday(todayYMD())
+                ? "C'est samedi : seulement ceux ouverts aujourd'hui (horaires Google) et tes rappels du jour."
+                : "Atlas t'a gardé ceux qui ont un numéro. Note le résultat : Chrono met l'agenda à jour."}
+            </span>
           </span>
         </span>
         <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
@@ -131,14 +141,21 @@ export function CallList({ data }: { data: AppData }) {
                   </span>
                 </a>
 
-                <span
-                  className={cn(
-                    "w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                    late ? "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300" : "bg-muted text-muted-foreground",
+                <div className="flex flex-wrap gap-1.5">
+                  <span
+                    className={cn(
+                      "w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                      late ? "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300" : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {reason}
+                  </span>
+                  {saturdayOf(p)?.startsWith("ouvert") && (
+                    <span className="w-fit rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">
+                      Samedi : {saturdayOf(p)}
+                    </span>
                   )}
-                >
-                  {reason}
-                </span>
+                </div>
 
                 {hook && (
                   <p

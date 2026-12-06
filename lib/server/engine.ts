@@ -1,5 +1,5 @@
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, type Enrichment } from "@/lib/agent/claude";
-import { NO_PHONE_REASON, agentAddedToday, callQueue, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
+import { NO_PHONE_REASON, agentAddedToday, callQueue, hoursMissing, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
 import type { AgentKey, Company } from "@/lib/agent/types";
 import {
@@ -16,6 +16,7 @@ import {
 } from "@/lib/core/data";
 import { todayYMD } from "@/lib/format";
 import { loadData, mutate } from "@/lib/server/data";
+import { findPhoneOnGoogle, placesEnabled } from "@/lib/server/places";
 import { searchCompanies } from "@/lib/server/sirene";
 import { insert, patch, removeWhere, selectAll, upsert } from "@/lib/server/supabase";
 
@@ -48,6 +49,8 @@ const SCOUT_MAX_PAGES = 6;
 const SCOUT_BUDGET_MS = 150_000;
 /** Fiches cherchées en même temps par Lynx. */
 const LYNX_PARALLEL = 5;
+/** Marque, dans la mémoire de Lynx, les fiches dont il a déjà cherché les horaires. */
+const HOURS_TAG = "h:";
 
 type Memory = {
   day: string;
@@ -133,9 +136,9 @@ function check(agent: EngineAgent, data: AppData, m: Memory, force = false): Che
     }
     case "coordonnees": {
       if (!force && m.done >= LIMITS.lynxPerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
-      return missingContacts(data).some((p) => !m.tried.includes(p.id))
-        ? { work: true }
-        : { work: false, status: "idle", message: "Toutes les fiches sont à jour" };
+      if (missingContacts(data).some((p) => !m.tried.includes(p.id))) return { work: true };
+      if (placesEnabled() && hoursMissing(data).some((p) => !m.tried.includes(HOURS_TAG + p.id))) return { work: true };
+      return { work: false, status: "idle", message: "Toutes les fiches sont à jour" };
     }
     case "emails": {
       if (!force && m.done >= LIMITS.plumePerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
@@ -292,10 +295,38 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         setAside += removed;
         current = (await loadData()) ?? current;
       }
-      return {
-        text: tried ? `Numéro trouvé pour ${found} sur ${tried}${setAside ? ` · ${setAside} sans numéro écarté${setAside > 1 ? "s" : ""}` : ""}` : "",
-        created: found,
-      };
+
+      // Puis les horaires du samedi des prospects qui ont déjà un numéro (Google Maps seulement, sans IA)
+      let hoursChecked = 0;
+      let openSaturday = 0;
+      if (placesEnabled()) {
+        while (Date.now() - started < BUDGET_MS && (force || m.done < LIMITS.lynxPerDay)) {
+          const list = hoursMissing(current)
+            .filter((p) => !m.tried.includes(HOURS_TAG + p.id))
+            .slice(0, LYNX_PARALLEL * 2);
+          if (!list.length) break;
+          m.tried.push(...list.map((p) => HOURS_TAG + p.id));
+          m.done += list.length;
+          await saveMemory();
+          const found = await Promise.all(list.map(async (p) => ({ id: p.id, g: await findPhoneOnGoogle(prospectToCompany(p)) })));
+          const known = found.filter((x) => x.g?.saturday);
+          hoursChecked += list.length;
+          openSaturday += known.filter((x) => x.g!.saturday!.startsWith("ouvert")).length;
+          if (known.length) {
+            await mutate((d) => ({
+              data: known.reduce((acc, x) => applyEnrichmentOp(acc, x.id, { saturday: x.g!.saturday }), d),
+              result: null,
+            }));
+          }
+          current = (await loadData()) ?? current;
+        }
+      }
+
+      const parts = [
+        tried ? `Numéro trouvé pour ${found} sur ${tried}${setAside ? ` · ${setAside} sans numéro écarté${setAside > 1 ? "s" : ""}` : ""}` : "",
+        hoursChecked ? `Horaires vérifiés pour ${hoursChecked} : ${openSaturday} ouvert${openSaturday > 1 ? "s" : ""} le samedi` : "",
+      ].filter(Boolean);
+      return { text: parts.join(" · "), created: found + openSaturday };
     }
 
     case "emails": {

@@ -2,7 +2,7 @@ import type { Company } from "@/lib/agent/types";
 import { recordCost } from "@/lib/server/costs";
 
 /**
- * Numéro de téléphone via Google Maps (Places API, « Text Search »).
+ * Numéro de téléphone et horaires du samedi via Google Maps (Places API, « Text Search »).
  * Un cabinet a presque toujours une fiche Google : c'est elle que les patients appellent.
  * Facultatif : sans la variable GOOGLE_PLACES_API_KEY, Lynx passe directement à la recherche web.
  */
@@ -20,7 +20,24 @@ type Place = {
   nationalPhoneNumber?: string;
   websiteUri?: string;
   businessStatus?: string;
+  regularOpeningHours?: {
+    periods?: { open?: { day?: number } }[];
+    weekdayDescriptions?: string[];
+  };
 };
+
+/** Ce qu'on retient de la fiche Google. `saturday` : texte « ouvert 09:00–12:00 » ou « fermé », null si horaires inconnus. */
+export type GoogleInfo = { phone: string; website: string | null; saturday: string | null };
+
+/** Le samedi d'après les horaires Google (jour 6 dans l'API). */
+function saturdayOf(p: Place): string | null {
+  const h = p.regularOpeningHours;
+  if (!h?.periods?.length) return null;
+  if (!h.periods.some((x) => x.open?.day === 6)) return "fermé";
+  const line = h.weekdayDescriptions?.find((d) => /^samedi/i.test(d.trim()));
+  const hours = line?.split(/:\s(.+)/)[1]?.trim();
+  return hours ? `ouvert ${hours}` : "ouvert";
+}
 
 const norm = (v: string) =>
   v
@@ -52,7 +69,7 @@ function matches(c: Company, p: Place) {
   return ours.some((w) => name.split(" ").includes(w));
 }
 
-export async function findPhoneOnGoogle(c: Company): Promise<{ phone: string; website: string | null } | null> {
+export async function findPhoneOnGoogle(c: Company): Promise<GoogleInfo | null> {
   const key = process.env.GOOGLE_PLACES_API_KEY?.trim();
   if (!key) return null;
   const where = [c.address, c.postal_code, c.city].filter(Boolean).join(" ");
@@ -62,7 +79,7 @@ export async function findPhoneOnGoogle(c: Company): Promise<{ phone: string; we
       headers: {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": key,
-        "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.businessStatus",
+        "X-Goog-FieldMask": "places.displayName,places.formattedAddress,places.nationalPhoneNumber,places.websiteUri,places.businessStatus,places.regularOpeningHours",
       },
       body: JSON.stringify({ textQuery: `${c.name} ${where}`.trim(), languageCode: "fr", regionCode: "FR" }),
     });
@@ -73,7 +90,7 @@ export async function findPhoneOnGoogle(c: Company): Promise<{ phone: string; we
     }
     const json = (await res.json()) as { places?: Place[] };
     const hit = (json.places ?? []).find((p) => p.nationalPhoneNumber && p.businessStatus !== "CLOSED_PERMANENTLY" && matches(c, p));
-    return hit ? { phone: hit.nationalPhoneNumber!, website: hit.websiteUri ?? null } : null;
+    return hit ? { phone: hit.nationalPhoneNumber!, website: hit.websiteUri ?? null, saturday: saturdayOf(hit) } : null;
   } catch (e) {
     console.error("google places", e instanceof Error ? e.message : e);
     return null;

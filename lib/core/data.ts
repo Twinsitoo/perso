@@ -136,11 +136,27 @@ export function addDraftsOp(d: AppData, list: { prospect_id: string; to: string;
   return { ...d, drafts: [...created, ...d.drafts.filter((x) => !(x.status === "draft" && ids.has(x.prospect_id)))] };
 }
 
+export const SATURDAY_PREFIX = "Samedi : ";
+
+/** Ajoute (ou remplace) la ligne « Samedi : … » dans les notes du prospect. */
+export function withSaturday(needs: string | null, saturday: string | null | undefined): string | null {
+  if (!saturday) return needs;
+  const lines = (needs ?? "").split("\n").filter((l) => l && !l.startsWith(SATURDAY_PREFIX));
+  return [...lines, SATURDAY_PREFIX + saturday].join("\n");
+}
+
+/** Le prospect est-il ouvert le samedi ? true / false, ou null si on ne sait pas encore. */
+export function openOnSaturday(p: { needs: string | null }): boolean | null {
+  const line = p.needs?.split("\n").find((l) => l.startsWith(SATURDAY_PREFIX));
+  if (!line) return null;
+  return line.slice(SATURDAY_PREFIX.length).startsWith("ouvert");
+}
+
 /** Lynx : coordonnées trouvées (ne remplace jamais une valeur déjà saisie). */
 export function applyEnrichmentOp(
   d: AppData,
   prospectId: string,
-  e: { website?: string | null; phone?: string | null; email?: string | null; linkedin_url?: string | null; summary?: string | null },
+  e: { website?: string | null; phone?: string | null; email?: string | null; linkedin_url?: string | null; summary?: string | null; saturday?: string | null },
 ): AppData {
   return {
     ...d,
@@ -150,8 +166,10 @@ export function applyEnrichmentOp(
       phone: p.phone ?? e.phone ?? null,
       email: p.email ?? e.email ?? null,
       linkedin_url: p.linkedin_url ?? e.linkedin_url ?? null,
-      needs:
+      needs: withSaturday(
         e.summary && !p.needs?.includes("Activité : ") ? [p.needs, `Activité : ${e.summary}`].filter(Boolean).join("\n") : p.needs,
+        e.saturday,
+      ),
     })),
   };
 }
