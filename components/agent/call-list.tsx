@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { Label } from "@/components/ui/label";
 import { callQueue, isSaturday } from "@/lib/agent/queues";
+import { SECTORS } from "@/lib/agent/sectors";
 import { SATURDAY_PREFIX } from "@/lib/core/data";
 import { addBusinessDaysYMD, formatDate, formatTime, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
 import { CALL_OUTCOMES, logCall, type AppData, type CallOutcome } from "@/lib/store";
@@ -34,6 +35,28 @@ const OUTCOME_TONE: Record<CallOutcome, string> = {
 
 function hookOf(p: Prospect) {
   return p.needs?.split("\n").find((l) => l.startsWith("Accroche : "))?.slice(11) ?? null;
+}
+
+/** Étiquette de secteur : un emoji et une couleur pour repérer le type de client d'un coup d'œil. */
+const SECTOR_TAG: Record<string, { emoji: string; short: string; tone: string }> = {
+  btp: { emoji: "🏗️", short: "BTP", tone: "bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200" },
+  restaurant: { emoji: "🍽️", short: "Restaurant", tone: "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200" },
+  dentaire: { emoji: "🦷", short: "Dentaire", tone: "bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200" },
+  sante: { emoji: "🩺", short: "Santé", tone: "bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-200" },
+  hotel: { emoji: "🏨", short: "Hôtel", tone: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200" },
+  garage: { emoji: "🚗", short: "Garage", tone: "bg-slate-200 text-slate-800 dark:bg-slate-500/25 dark:text-slate-200" },
+  immobilier: { emoji: "🏠", short: "Immobilier", tone: "bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-200" },
+  comptable: { emoji: "📊", short: "Comptable", tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200" },
+  juridique: { emoji: "⚖️", short: "Juridique", tone: "bg-stone-200 text-stone-800 dark:bg-stone-500/25 dark:text-stone-200" },
+  beaute: { emoji: "💇", short: "Beauté", tone: "bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-200" },
+  transport: { emoji: "🚚", short: "Transport", tone: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200" },
+};
+
+function sectorTag(label: string | null) {
+  if (!label) return null;
+  const key = SECTORS.find((s) => s.label === label)?.key;
+  const tag = key ? SECTOR_TAG[key] : undefined;
+  return tag ?? { emoji: "🏢", short: label, tone: "bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200" };
 }
 
 /** Horaires du samedi relevés sur Google (« ouvert 09:00–12:00 » / « fermé »), null si inconnus. */
@@ -108,12 +131,19 @@ export function CallList({ data }: { data: AppData }) {
             const hook = hookOf(p);
             const reason = reasonOf(p);
             const late = reason.includes("retard");
+            const tag = sectorTag(p.sector);
             return (
               <div
                 key={p.id}
                 className="animate-fade-up lift flex flex-col gap-3 rounded-2xl border bg-background/60 p-4"
                 style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}
               >
+                {tag && (
+                  <span className={cn("-mb-1 w-fit max-w-full truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide", tag.tone)}>
+                    <span aria-hidden className="mr-1">{tag.emoji}</span>
+                    {tag.short}
+                  </span>
+                )}
                 <div className="flex items-start gap-3">
                   <InitialsAvatar name={p.company} className="size-11 rounded-2xl text-sm" />
                   <div className="min-w-0 flex-1">
