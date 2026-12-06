@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { NextRequest } from "next/server";
 import type { Company, TaskAction, TeamSnapshot } from "@/lib/agent/types";
 import { costOf, recordCost, type CostAgent, type UsageLike } from "@/lib/server/costs";
+import { findPhoneOnGoogle } from "@/lib/server/places";
 import { codeMatches } from "@/lib/server/code";
 
 /** Note le coût réel d'une réponse (sans jamais faire échouer l'appel). */
@@ -207,6 +208,10 @@ function clean(v: unknown, re?: RegExp) {
 }
 
 export async function enrichCompany(c: Company): Promise<Enrichment> {
+  // D'abord Google Maps : plus fiable et moins cher pour le numéro, qui est ce qui compte
+  const google = await findPhoneOnGoogle(c);
+  if (google) return { website: google.website, phone: google.phone, email: null, linkedin_url: null, summary: null };
+
   const anthropic = getClient();
   const messages: Anthropic.Beta.BetaMessageParam[] = [
     {

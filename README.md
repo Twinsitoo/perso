@@ -180,6 +180,8 @@ Variables d'environnement (Vercel → projet → Settings → Environment Variab
 | `AGENT_ACCESS_CODE` | Code de ton choix, **obligatoire en ligne** : l'app n'a pas de connexion, ce code empêche les visiteurs d'utiliser ta clé. Saisis le même dans Paramètres → Équipe d'agents IA. |
 | `ANTHROPIC_MODEL` | Facultatif, modèle d'Atlas et Plume, par défaut `claude-opus-5-5` |
 | `ANTHROPIC_FAST_MODEL` | Facultatif, modèle de Scout et Lynx, par défaut `claude-sonnet-5-5` |
+| `GOOGLE_PLACES_API_KEY` | Facultatif, clé Google Maps (Places API) : Lynx trouve le numéro sur la fiche Google avant de chercher sur le web |
+| `CRON_SECRET` | Pour la tournée du matin (Vercel Cron, `vercel.json`) : Scout vers 6 h, Lynx vers 7 h, du lundi au vendredi |
 | `GMAIL_USER` / `GMAIL_APP_PASSWORD` | Envoi des emails depuis ton Gmail (voir ci-dessus) |
 
 Ordre de grandeur : quelques centimes pour analyser une page de 25 entreprises ou rédiger 10 emails, quelques centimes par entreprise pour la recherche de coordonnées (recherches web incluses). Une journée lancée par le chef coûte en général moins d'un euro. Les fallbacks côté serveur sont activés : si le modèle refuse une requête, l'API la relance sur un autre modèle.

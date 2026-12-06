@@ -1,7 +1,7 @@
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, type Enrichment } from "@/lib/agent/claude";
 import { NO_PHONE_REASON, agentAddedToday, callQueue, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
-import type { AgentKey } from "@/lib/agent/types";
+import type { AgentKey, Company } from "@/lib/agent/types";
 import {
   addCompaniesOp,
   addDraftsOp,
@@ -43,6 +43,9 @@ const ERROR_BACKOFF = 10 * 60_000;
 const LOCK_MS = 6 * 60_000;
 /** Temps de travail max par appel (la fonction Vercel s'arrête à 300 s). */
 const BUDGET_MS = 170_000;
+/** Scout : pages du registre lues au plus par passage, et temps max (l'analyse d'une page prend ~20 s). */
+const SCOUT_MAX_PAGES = 6;
+const SCOUT_BUDGET_MS = 150_000;
 /** Fiches cherchées en même temps par Lynx. */
 const LYNX_PARALLEL = 5;
 
@@ -54,6 +57,8 @@ type Memory = {
   tried: string[];
   /** Version des règles de Lynx : quand elles changent, il refait les fiches déjà vues. */
   rule?: number;
+  /** Scout : prochaine page du registre à lire, par secteur. */
+  pages?: Record<string, number>;
   /** Secteurs qu'Atlas a confiés à Scout. */
   hints?: { sector: string; count: number }[];
 };
@@ -183,37 +188,61 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
       m.runs++;
       await saveMemory();
 
-      const search = await searchCompanies({
-        departement: s.departement,
-        code_postal: s.postal_code,
-        secteur: sector.key,
-        tailles: s.sizes,
-        page: 1 + Math.floor(Math.random() * 3),
-      });
-      if (!search.ok) throw new Error(search.error);
-      // on n'analyse (et ne paie) que les entreprises qui ne sont pas déjà dans le CRM
+      // Scout enchaîne les pages du registre jusqu'à atteindre l'objectif (ou le temps imparti),
+      // et reprend la fois suivante là où il s'était arrêté dans ce secteur.
+      const target = force ? s.daily_leads : Math.max(1, s.daily_leads - added);
       const known = new Set(data.prospects.map((p) => p.siren).filter(Boolean));
-      const companies = search.body.companies.filter((c) => !known.has(c.siren));
-      if (!companies.length) return { text: `Rien de nouveau en ${sector.label}, je change de secteur`, created: 0 };
-
-      const analyses = await analyseCompanies(companies, s.offer);
-      const bySiren = new Map(analyses.map((a) => [a.siren, a]));
-      const best = companies
-        .map((c) => ({ ...c, ...(bySiren.get(c.siren) ?? {}) }))
-        .filter((c) => (c.score ?? 0) >= 55)
-        .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
-        .slice(0, force ? s.daily_leads : Math.max(1, s.daily_leads - added));
+      m.pages ??= {};
+      const best: Company[] = [];
+      let pagesRead = 0;
+      let exhausted = false;
+      while (best.length < target && pagesRead < SCOUT_MAX_PAGES && Date.now() - started < SCOUT_BUDGET_MS) {
+        const page = m.pages[sector.key] ?? 1;
+        const search = await searchCompanies({
+          departement: s.departement,
+          code_postal: s.postal_code,
+          secteur: sector.key,
+          tailles: s.sizes,
+          page,
+        });
+        if (!search.ok) {
+          if (pagesRead) break;
+          throw new Error(search.error);
+        }
+        pagesRead++;
+        const last = page >= search.body.total_pages;
+        m.pages[sector.key] = last ? 1 : page + 1; // fin du registre : on repartira du début
+        await saveMemory();
+        // on n'analyse (et ne paie) que les entreprises qui ne sont pas déjà dans le CRM
+        const companies = search.body.companies.filter((c) => !known.has(c.siren));
+        if (companies.length) {
+          const analyses = await analyseCompanies(companies, s.offer);
+          const bySiren = new Map(analyses.map((a) => [a.siren, a]));
+          const good = companies
+            .map((c) => ({ ...c, ...(bySiren.get(c.siren) ?? {}) }))
+            .filter((c) => (c.score ?? 0) >= 55);
+          for (const c of good) known.add(c.siren);
+          best.push(...good);
+        }
+        if (last) {
+          exhausted = true;
+          break;
+        }
+      }
+      best.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+      const kept = best.slice(0, target);
       const { count } = await mutate((d) => {
-        const r = addCompaniesOp(d, best);
+        const r = addCompaniesOp(d, kept);
         return { data: r.data, result: r };
       });
+      const tail = exhausted ? ` · tout le registre de ta zone a été lu en ${sector.label}` : "";
       return {
         text: count
-          ? `${plural(count, "prospect")} ajouté${count > 1 ? "s" : ""} (${sector.label}) : ${best
+          ? `${plural(count, "prospect")} ajouté${count > 1 ? "s" : ""} (${sector.label}, ${plural(pagesRead, "page")} lue${pagesRead > 1 ? "s" : ""}) : ${kept
               .slice(0, 3)
               .map((c) => c.name)
-              .join(", ")}${count > 3 ? "…" : ""}`
-          : `Rien d'assez prometteur en ${sector.label}, je change de secteur`,
+              .join(", ")}${count > 3 ? "…" : ""}${tail}`
+          : `Rien d'assez prometteur en ${sector.label} (${plural(pagesRead, "page")} lue${pagesRead > 1 ? "s" : ""})${tail}`,
         created: count,
       };
     }
