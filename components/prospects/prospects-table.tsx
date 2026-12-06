@@ -63,6 +63,8 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
   const today = todayYMD();
 
   const stageIndex = useMemo(() => new Map(settings.stages.map((s, i) => [s.key, i])), [settings.stages]);
+  // « Tous » masque les leads perdus (ils restent dans l'onglet de leur étape).
+  const lostKeys = useMemo(() => new Set(settings.stages.filter((s) => s.type === "lost").map((s) => s.key)), [settings.stages]);
   const cities = useMemo(
     () => [...new Set(prospects.map((p) => p.city).filter(Boolean) as string[])].sort((a, b) => a.localeCompare(b, "fr")),
     [prospects],
@@ -75,7 +77,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const filtered = prospects.filter((p) => {
-      if (stage && p.stage !== stage) return false;
+      if (stage ? p.stage !== stage : lostKeys.has(p.stage)) return false;
       if (priority && p.priority !== priority) return false;
       if (source && p.source !== source) return false;
       if (city && p.city !== city) return false;
@@ -116,7 +118,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
       if (av > bv) return 1 * dir;
       return 0;
     });
-  }, [prospects, q, stage, priority, source, city, sort, stageIndex]);
+  }, [prospects, q, stage, priority, source, city, sort, stageIndex, lostKeys]);
 
   const hasFilters = q || stage || priority || source || city;
   const stageCounts = useMemo(() => {
@@ -189,7 +191,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
           )}
         >
           Tous
-          <span className="tabular-nums opacity-70">{prospects.length}</span>
+          <span className="tabular-nums opacity-70">{prospects.filter((p) => !lostKeys.has(p.stage)).length}</span>
         </button>
         {settings.stages.map((s) => {
           const c = stageColor(s.color);
