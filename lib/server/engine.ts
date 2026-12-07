@@ -236,7 +236,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
           page,
         });
         if (!search.ok) {
-          if (pagesRead) break;
+          if (pagesRead || search.status === 429) break; // registre saturé : on garde ce qu'on a, nouvel essai au prochain passage
           throw new Error(search.error);
         }
         pagesRead++;
@@ -272,6 +272,8 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
               .slice(0, 3)
               .map((c) => c.name)
               .join(", ")}${count > 3 ? "…" : ""}${tail}`
+          : !pagesRead
+          ? "Registre des entreprises saturé, nouvel essai au prochain passage"
           : `Rien d'assez prometteur en ${sector.label} (${plural(pagesRead, "page")} lue${pagesRead > 1 ? "s" : ""})${tail}`,
         created: count,
       };

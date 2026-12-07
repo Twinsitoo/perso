@@ -125,7 +125,14 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
 
   let json: { results: ApiResult[]; total_results: number; total_pages: number; page: number };
   try {
-    const res = await fetch(`${API}?${params}`, { headers: { Accept: "application/json" }, next: { revalidate: 3600 } });
+    // Le registre limite le nombre de recherches par seconde (et l'adresse des serveurs Vercel est partagée) :
+    // en cas de refus, on patiente un peu puis on réessaie.
+    let res = await fetch(`${API}?${params}`, { headers: { Accept: "application/json" }, next: { revalidate: 3600 } });
+    for (let attempt = 0; res.status === 429 && attempt < 4; attempt++) {
+      const wait = Number(res.headers.get("retry-after")) * 1000 || 1500 * 2 ** attempt;
+      await new Promise((r) => setTimeout(r, Math.min(wait, 10_000)));
+      res = await fetch(`${API}?${params}`, { headers: { Accept: "application/json" }, cache: "no-store" });
+    }
     if (res.status === 429) {
       return { ok: false, error: "Trop de recherches d'un coup, réessaie dans quelques secondes.", status: 429 };
     }
