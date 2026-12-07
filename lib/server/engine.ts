@@ -6,6 +6,7 @@ import {
   addCompaniesOp,
   addDraftsOp,
   agendaOp,
+  reviveOlderWithoutEmailOp,
   agentSettings,
   applyEnrichmentOp,
   buildSnapshot,
@@ -158,12 +159,13 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
 
   switch (agent) {
     case "agenda": {
-      const { scheduled, cleaned } = await mutate((d) => {
-        const r = agendaOp(d);
-        return { data: r.data, result: r };
+      const { scheduled, cleaned, revivedCount } = await mutate((d) => {
+        const revived = reviveOlderWithoutEmailOp(d); // réparation : anciens prospects écartés à tort faute d'email
+        const r = agendaOp(revived.data);
+        return { data: r.data, result: { ...r, revivedCount: revived.count } };
       });
       return {
-        text: scheduled || cleaned ? `${plural(scheduled, "relance")} programmée${scheduled > 1 ? "s" : ""}${cleaned ? `, ${cleaned} nettoyée${cleaned > 1 ? "s" : ""}` : ""}` : "",
+        text: revivedCount ? `${plural(revivedCount, "prospect")} remis en cours (écartés à tort faute d'email)` : scheduled || cleaned ? `${plural(scheduled, "relance")} programmée${scheduled > 1 ? "s" : ""}${cleaned ? `, ${cleaned} nettoyée${cleaned > 1 ? "s" : ""}` : ""}` : "",
         created: scheduled,
       };
     }

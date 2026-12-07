@@ -1,5 +1,5 @@
 import { todayYMD, toYMD } from "@/lib/format";
-import { AGENT_SOURCE, NO_EMAIL_REASON, NO_PHONE_REASON, hasDirectContact, openOnSaturday } from "@/lib/core/data";
+import { AGENT_SOURCE, NO_EMAIL_REASON, NO_PHONE_REASON, emailRequired, hasDirectContact, openOnSaturday } from "@/lib/core/data";
 import type { AppData } from "@/lib/store";
 import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
@@ -78,7 +78,7 @@ export function emailQueue(data: AppData): Prospect[] {
 /** Téléphone ET email obligatoires : Lynx complète tout nouveau prospect à qui il manque l'un des deux. */
 export function missingContacts(data: AppData): Prospect[] {
   const first = firstStage(data);
-  return data.prospects.filter((p) => !p.is_demo && p.stage === first && (!p.phone || !p.email)).sort(byPriority);
+  return data.prospects.filter((p) => !p.is_demo && p.stage === first && (!p.phone || (!p.email && emailRequired(p)))).sort(byPriority);
 }
 
 export { NO_EMAIL_REASON, NO_PHONE_REASON };

@@ -251,13 +251,35 @@ export const NO_PHONE_REASON = "Pas de numéro trouvé";
 export const NO_EMAIL_REASON = "Pas d'email trouvé";
 
 /**
+ * L'email n'est obligatoire que pour les leads ajoutés après la mise en place de la règle :
+ * les prospects plus anciens qui ont un numéro restent appelables.
+ */
+export const EMAIL_REQUIRED_SINCE = "2026-12-07T12:35:00Z";
+
+export function emailRequired(p: { created_at: string }) {
+  return p.created_at >= EMAIL_REQUIRED_SINCE;
+}
+
+/** Remet en cours les anciens prospects écartés à tort faute d'email (ils avaient un numéro). */
+export function reviveOlderWithoutEmailOp(d: AppData): { data: AppData; count: number } {
+  const first = d.settings.stages.find((s) => s.type === "open")?.key;
+  const targets = d.prospects.filter((p) => p.lost_reason === NO_EMAIL_REASON && p.phone && !emailRequired(p));
+  if (!first || !targets.length) return { data: d, count: 0 };
+  let prospects = d.prospects;
+  for (const t of targets) {
+    prospects = patchProspect({ ...d, prospects }, t.id, (p) => ({ ...p, stage: first, lost_reason: null }));
+  }
+  return { data: { ...d, prospects }, count: targets.length };
+}
+
+/**
  * Lynx n'a pas trouvé de numéro ou d'email : le prospect passe en « Perdu » avec un motif clair.
  * Rien n'est supprimé, on peut le remettre en cours à la main.
  */
 export function setAsideIncompleteOp(d: AppData, ids: string[]): { data: AppData; count: number } {
   const lost = d.settings.stages.find((s) => s.type === "lost")?.key;
   if (!lost || !ids.length) return { data: d, count: 0 };
-  const targets = new Set(d.prospects.filter((p) => ids.includes(p.id) && (!p.phone || !p.email)).map((p) => p.id));
+  const targets = new Set(d.prospects.filter((p) => ids.includes(p.id) && (!p.phone || (!p.email && emailRequired(p)))).map((p) => p.id));
   if (!targets.size) return { data: d, count: 0 };
   let prospects = d.prospects;
   for (const id of targets) {
