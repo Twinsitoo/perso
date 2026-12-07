@@ -246,18 +246,28 @@ export function applyEnrichmentOp(
   };
 }
 
+/** Motifs posés sur les prospects écartés (ils passent en « Perdu », rien n'est supprimé). */
+export const NO_PHONE_REASON = "Pas de numéro trouvé";
+export const NO_EMAIL_REASON = "Pas d'email trouvé";
+
 /**
- * Lynx n'a pas trouvé de numéro : le prospect passe en « Perdu » avec un motif clair.
+ * Lynx n'a pas trouvé de numéro ou d'email : le prospect passe en « Perdu » avec un motif clair.
  * Rien n'est supprimé, on peut le remettre en cours à la main.
  */
-export function setAsideWithoutPhoneOp(d: AppData, ids: string[], reason: string): { data: AppData; count: number } {
+export function setAsideIncompleteOp(d: AppData, ids: string[]): { data: AppData; count: number } {
   const lost = d.settings.stages.find((s) => s.type === "lost")?.key;
   if (!lost || !ids.length) return { data: d, count: 0 };
-  const targets = new Set(d.prospects.filter((p) => ids.includes(p.id) && !p.phone).map((p) => p.id));
+  const targets = new Set(d.prospects.filter((p) => ids.includes(p.id) && (!p.phone || !p.email)).map((p) => p.id));
   if (!targets.size) return { data: d, count: 0 };
   let prospects = d.prospects;
   for (const id of targets) {
-    prospects = patchProspect({ ...d, prospects }, id, (p) => ({ ...p, stage: lost, lost_reason: reason, next_follow_up: null, next_call_at: null }));
+    prospects = patchProspect({ ...d, prospects }, id, (p) => ({
+      ...p,
+      stage: lost,
+      lost_reason: p.phone ? NO_EMAIL_REASON : NO_PHONE_REASON,
+      next_follow_up: null,
+      next_call_at: null,
+    }));
   }
   return { data: { ...d, prospects }, count: targets.size };
 }

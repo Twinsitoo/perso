@@ -1,5 +1,5 @@
 import { todayYMD, toYMD } from "@/lib/format";
-import { AGENT_SOURCE, hasDirectContact, openOnSaturday } from "@/lib/core/data";
+import { AGENT_SOURCE, NO_EMAIL_REASON, NO_PHONE_REASON, hasDirectContact, openOnSaturday } from "@/lib/core/data";
 import type { AppData } from "@/lib/store";
 import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
@@ -75,19 +75,20 @@ export function emailQueue(data: AppData): Prospect[] {
   return data.prospects.filter((p) => !p.is_demo && p.stage === first && p.email && !p.phone && !handled.has(p.id)).sort(byPriority);
 }
 
-/** Le téléphone est obligatoire : Lynx cherche le numéro de tout nouveau prospect qui n'en a pas. */
+/** Téléphone ET email obligatoires : Lynx complète tout nouveau prospect à qui il manque l'un des deux. */
 export function missingContacts(data: AppData): Prospect[] {
   const first = firstStage(data);
-  return data.prospects.filter((p) => !p.is_demo && p.stage === first && !p.phone).sort(byPriority);
+  return data.prospects.filter((p) => !p.is_demo && p.stage === first && (!p.phone || !p.email)).sort(byPriority);
 }
 
-/** Motif posé sur les prospects écartés faute de numéro (ils passent en « Perdu », rien n'est supprimé). */
-export const NO_PHONE_REASON = "Pas de numéro trouvé";
+export { NO_EMAIL_REASON, NO_PHONE_REASON };
 
-/** Prospects ajoutés aujourd'hui par Scout qui comptent pour l'objectif du jour (ceux écartés faute de numéro ne comptent pas). */
+/** Prospects ajoutés aujourd'hui par Scout qui comptent pour l'objectif du jour (ceux écartés faute de numéro ou d'email ne comptent pas). */
 export function agentAddedToday(data: AppData) {
   const today = todayYMD();
-  return data.prospects.filter((p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today && p.lost_reason !== NO_PHONE_REASON).length;
+  return data.prospects.filter(
+    (p) => p.source === AGENT_SOURCE && toYMD(p.created_at) === today && p.lost_reason !== NO_PHONE_REASON && p.lost_reason !== NO_EMAIL_REASON,
+  ).length;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
-import { NO_PHONE_REASON, agentAddedToday, callQueue, hoursMissing, directMissing, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
+import { agentAddedToday, callQueue, hoursMissing, directMissing, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
 import type { AgentKey, Company } from "@/lib/agent/types";
 import {
@@ -10,7 +10,7 @@ import {
   applyEnrichmentOp,
   buildSnapshot,
   plural,
-  setAsideWithoutPhoneOp,
+  setAsideIncompleteOp,
   toPlan,
   type AppData,
 } from "@/lib/core/data";
@@ -285,13 +285,13 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
           await saveMemory();
           if (failed.length === list.length) throw new Error("Lynx n'a pas pu joindre l'IA, nouvel essai au prochain passage.");
         }
-        found += results.filter((r) => r.e.phone).length;
         const removed = await mutate((d) => {
           const enriched = results.reduce((acc, r) => applyEnrichmentOp(acc, r.id, r.e), d);
-          const r = setAsideWithoutPhoneOp(enriched, settled, NO_PHONE_REASON);
+          const r = setAsideIncompleteOp(enriched, settled);
           return { data: r.data, result: r.count };
         });
         setAside += removed;
+        found += settled.length - removed; // fiches gardées : numéro ET email
         current = (await loadData()) ?? current;
       }
 
@@ -355,7 +355,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
       }
 
       const parts = [
-        tried ? `Numéro trouvé pour ${found} sur ${tried}${setAside ? ` · ${setAside} sans numéro écarté${setAside > 1 ? "s" : ""}` : ""}` : "",
+        tried ? `Numéro + email trouvés pour ${found} sur ${tried}${setAside ? ` · ${setAside} écarté${setAside > 1 ? "s" : ""} (sans numéro ou sans email)` : ""}` : "",
         directTried ? `Contact direct du gérant trouvé pour ${directFound} sur ${directTried}` : "",
         hoursChecked ? `Horaires vérifiés pour ${hoursChecked} : ${openSaturday} ouvert${openSaturday > 1 ? "s" : ""} le samedi` : "",
       ].filter(Boolean);

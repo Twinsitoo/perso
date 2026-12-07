@@ -228,8 +228,9 @@ export async function enrichCompany(c: Company): Promise<Enrichment> {
   try {
     web = await searchContacts(c, google?.phone ?? c.phone ?? null);
   } catch (e) {
-    if (!google) throw e; // rien du tout : on laisse l'appelant décider
-    // le contact direct sera recherché à un prochain passage (direct reste « pas cherché »)
+    // Panne de l'IA : on remonte l'erreur pour que la fiche soit retentée plus tard
+    // (sinon elle serait écartée faute d'email alors qu'on n'a pas vraiment cherché).
+    if (!google || !(e instanceof Error && e.message === "no-result")) throw e;
   }
   if (!google) return web!;
   return {
