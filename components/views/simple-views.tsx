@@ -44,10 +44,10 @@ export function PipelineView() {
               }
             />
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <MiniStat icon={Users} tone="bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300" label="Opportunités en cours" value={String(open.length)} />
-              <MiniStat icon={Wallet} tone="bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-300" label="CA potentiel" value={formatEUR(potential)} />
-              <MiniStat icon={Columns3} tone="bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300" label="Panier moyen en cours" value={formatEUR(weighted)} />
-              <MiniStat icon={Trophy} tone="bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300" label="Signés au total" value={`${won.length} · ${formatEUR(won.reduce((s, p) => s + p.estimated_amount, 0))}`} />
+              <MiniStat icon={Users} tone="bg-primary/10 text-primary" label="Opportunités en cours" value={String(open.length)} />
+              <MiniStat icon={Wallet} tone="bg-primary/10 text-primary" label="CA potentiel" value={formatEUR(potential)} />
+              <MiniStat icon={Columns3} tone="bg-primary/10 text-primary" label="Panier moyen en cours" value={formatEUR(weighted)} />
+              <MiniStat icon={Trophy} tone="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" label="Signés au total" value={`${won.length} · ${formatEUR(won.reduce((s, p) => s + p.estimated_amount, 0))}`} />
             </div>
             <KanbanBoard prospects={prospects} stages={settings.stages} />
           </div>
@@ -207,13 +207,13 @@ export function AgentsPageView() {
 
 function MiniStat({ icon: Icon, tone, label, value }: { icon: React.ElementType; tone: string; label: string; value: string }) {
   return (
-    <div className="animate-fade-up flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-soft">
-      <span className={`grid size-10 shrink-0 place-items-center rounded-xl ${tone}`}>
+    <div className=" flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
+      <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${tone}`}>
         <Icon className="size-5" />
       </span>
       <div className="min-w-0">
         <p className="truncate text-[11px] font-medium text-muted-foreground">{label}</p>
-        <p className="truncate text-base font-extrabold tabular-nums">{value}</p>
+        <p className="truncate text-base font-semibold tabular-nums">{value}</p>
       </div>
     </div>
   );

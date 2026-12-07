@@ -117,9 +117,9 @@ export function EmailsView({ data }: { data: AppData }) {
           <>
             <span
               className={cn(
-                "inline-flex h-9 items-center gap-2 rounded-xl px-3 text-xs font-semibold",
+                "inline-flex h-9 items-center gap-2 rounded-lg px-3 text-xs font-semibold",
                 status?.mail
-                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300"
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
                   : "bg-muted text-muted-foreground",
               )}
             >
@@ -141,13 +141,13 @@ export function EmailsView({ data }: { data: AppData }) {
       />
 
       <div className="grid grid-cols-3 gap-3">
-        <Counter tone="bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300" icon={Inbox} value={queue.length} label="à rédiger" />
-        <Counter tone="bg-rose-100 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300" icon={PenLine} value={drafts.length} label="à valider" />
-        <Counter tone="bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300" icon={Send} value={sentWeek} label="envoyés · 7 j" />
+        <Counter tone="bg-primary/10 text-primary" icon={Inbox} value={queue.length} label="à rédiger" />
+        <Counter tone="bg-primary/10 text-primary" icon={PenLine} value={drafts.length} label="à valider" />
+        <Counter tone="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" icon={Send} value={sentWeek} label="envoyés · 7 j" />
       </div>
 
       {status && !status.mail && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+        <div className="flex items-start gap-3 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-[13px] text-foreground [&>svg]:text-amber-500">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <p>
             Pour envoyer depuis ton Gmail, ajoute <code className="font-semibold">GMAIL_USER</code> et{" "}
@@ -158,7 +158,7 @@ export function EmailsView({ data }: { data: AppData }) {
       )}
 
       {/* Client mail */}
-      <section className="animate-fade-up grid overflow-hidden rounded-3xl border bg-card shadow-soft lg:min-h-[560px] lg:grid-cols-[360px_minmax(0,1fr)]">
+      <section className=" grid overflow-hidden rounded-lg border bg-card lg:min-h-[560px] lg:grid-cols-[360px_minmax(0,1fr)]">
         {/* Liste */}
         <div className="flex min-h-0 flex-col border-b lg:border-r lg:border-b-0">
           <div className="flex gap-1 border-b p-2">
@@ -171,8 +171,8 @@ export function EmailsView({ data }: { data: AppData }) {
                   setActiveId(null);
                 }}
                 className={cn(
-                  "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-1.5 py-2 text-[11px] font-semibold transition-all",
-                  tab === t.key ? "bg-brand text-white shadow-soft" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+                  "flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1.5 py-2 text-[11px] font-semibold transition-all",
+                  tab === t.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
                 )}
               >
                 <t.icon className="size-3.5" />
@@ -261,7 +261,7 @@ export function EmailsView({ data }: { data: AppData }) {
         </div>
 
         {/* Lecture / édition */}
-        <div className="min-w-0 bg-gradient-to-b from-accent/30 to-transparent p-4 sm:p-6">
+        <div className="min-w-0 p-4 sm:p-6">
           {tab === "queue" ? (
             activeProspect ? (
               <QueuePane
@@ -325,12 +325,12 @@ export function EmailsView({ data }: { data: AppData }) {
 
 function Counter({ tone, icon: Icon, value, label }: { tone: string; icon: React.ElementType; value: number; label: string }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl border bg-card px-4 py-3 shadow-soft">
-      <span className={cn("grid size-10 shrink-0 place-items-center rounded-xl", tone)}>
+    <div className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
+      <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg", tone)}>
         <Icon className="size-5" />
       </span>
       <div>
-        <p className="text-xl leading-none font-extrabold tabular-nums">{value}</p>
+        <p className="text-xl leading-none font-semibold tabular-nums">{value}</p>
         <p className="mt-1 text-[11px] text-muted-foreground">{label}</p>
       </div>
     </div>
@@ -363,8 +363,8 @@ function ListItem({
       onClick={onClick}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), onClick())}
       className={cn(
-        "relative mb-1 flex cursor-pointer items-start gap-3 rounded-2xl px-3 py-2.5 transition-all",
-        active ? "bg-accent shadow-soft ring-1 ring-primary/25" : "hover:bg-muted/60",
+        "relative mb-1 flex cursor-pointer items-start gap-3 rounded-lg px-3 py-2.5 transition-all",
+        active ? "bg-accent ring-1 ring-primary/25" : "hover:bg-muted/60",
       )}
     >
       {active && <span className="absolute top-3 bottom-3 left-0 w-1 rounded-full bg-primary" />}
@@ -372,7 +372,7 @@ function ListItem({
       <InitialsAvatar name={name} className="size-9" />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate text-[13px] font-bold">{name}</p>
+          <p className="truncate text-[13px] font-semibold">{name}</p>
           {busy ? (
             <Loader2 className="size-3.5 shrink-0 animate-spin text-primary" />
           ) : sent ? (
@@ -389,7 +389,7 @@ function ListItem({
 function EmptyList({ text }: { text: string }) {
   return (
     <div className="grid place-items-center gap-2 px-6 py-14 text-center">
-      <span className="grid size-12 place-items-center rounded-2xl bg-rose-50 text-rose-500 dark:bg-rose-500/15">
+      <span className="grid size-12 place-items-center rounded-lg bg-primary/5 text-blue-500 dark:bg-blue-500/15">
         <Mail className="size-6" />
       </span>
       <p className="max-w-60 text-[13px] text-muted-foreground">{text}</p>
@@ -401,10 +401,10 @@ function EmptyPane() {
   return (
     <div className="grid h-full min-h-72 place-items-center text-center">
       <div className="space-y-3">
-        <span className="animate-float mx-auto grid size-16 place-items-center rounded-3xl bg-gradient-to-br from-rose-400 to-orange-400 text-white shadow-lift">
+        <span className="mx-auto grid size-12 place-items-center rounded-lg border bg-card text-primary">
           <PenLine className="size-7" />
         </span>
-        <p className="text-sm font-bold">Plume attend ton feu vert</p>
+        <p className="text-sm font-semibold">Plume attend ton feu vert</p>
         <p className="mx-auto max-w-72 text-[13px] text-muted-foreground">Sélectionne un email dans la liste pour le relire, le modifier et l&apos;envoyer.</p>
       </div>
     </div>
@@ -460,12 +460,12 @@ function DraftEditor({
   const wordsOk = words >= 60 && words <= 140;
 
   return (
-    <div className="animate-fade-up mx-auto flex max-w-3xl flex-col gap-4">
+    <div className=" mx-auto flex max-w-3xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <InitialsAvatar name={company} className="size-11 rounded-2xl text-sm" />
+          <InitialsAvatar name={company} className="size-11 rounded-lg text-sm" />
           <div className="min-w-0">
-            <Link href={`/prospects/${draft.prospect_id}`} className="inline-flex items-center gap-1 text-[15px] font-bold hover:text-primary">
+            <Link href={`/prospects/${draft.prospect_id}`} className="inline-flex items-center gap-1 text-[15px] font-semibold hover:text-primary">
               {company}
               <ArrowUpRight className="size-3.5" />
             </Link>
@@ -496,7 +496,7 @@ function DraftEditor({
       </div>
 
       {/* Feuille d'email */}
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-lift">
+      <div className="overflow-hidden rounded-lg border bg-card">
         <div className="space-y-0 border-b">
           <label className="flex items-center gap-3 border-b px-5 py-2.5">
             <span className="w-12 text-xs font-semibold text-muted-foreground">À</span>
@@ -512,7 +512,7 @@ function DraftEditor({
             <span className="w-12 text-xs font-semibold text-muted-foreground">Objet</span>
             <input
               aria-label="Objet"
-              className="min-w-0 flex-1 bg-transparent text-[14px] font-bold outline-none"
+              className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold outline-none"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
               onBlur={save}
@@ -536,7 +536,7 @@ function DraftEditor({
         <span
           className={cn(
             "rounded-full px-2.5 py-1 font-semibold",
-            wordsOk ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" : "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200",
+            wordsOk ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-amber-500/10 text-amber-600 dark:text-amber-400",
           )}
         >
           {words} mots {wordsOk ? "· longueur idéale" : words < 60 ? "· un peu court" : "· un peu long"}
@@ -554,25 +554,25 @@ function composeBody(body: string, signature: string) {
 
 function SentView({ draft, company }: { draft: EmailDraft; company: string }) {
   return (
-    <div className="animate-fade-up mx-auto flex max-w-3xl flex-col gap-4">
+    <div className=" mx-auto flex max-w-3xl flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <InitialsAvatar name={company} className="size-11 rounded-2xl text-sm" />
+          <InitialsAvatar name={company} className="size-11 rounded-lg text-sm" />
           <div>
-            <Link href={`/prospects/${draft.prospect_id}`} className="inline-flex items-center gap-1 text-[15px] font-bold hover:text-primary">
+            <Link href={`/prospects/${draft.prospect_id}`} className="inline-flex items-center gap-1 text-[15px] font-semibold hover:text-primary">
               {company}
               <ArrowUpRight className="size-3.5" />
             </Link>
             <p className="text-xs text-muted-foreground">{draft.to}</p>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
           <CheckCheck className="size-3.5" />
           Envoyé {formatDateTime(draft.sent_at)}
         </span>
       </div>
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
-        <p className="border-b px-5 py-3 text-[14px] font-bold">{draft.subject}</p>
+      <div className="overflow-hidden rounded-lg border bg-card">
+        <p className="border-b px-5 py-3 text-[14px] font-semibold">{draft.subject}</p>
         <p className="px-5 py-4 text-[14px] leading-relaxed whitespace-pre-line">{draft.body}</p>
       </div>
     </div>
@@ -597,11 +597,11 @@ function QueuePane({
   const hook = pick("Accroche : ");
   const idea = pick("Idée d'automatisation : ");
   return (
-    <div className="animate-fade-up mx-auto flex max-w-2xl flex-col gap-4">
+    <div className=" mx-auto flex max-w-2xl flex-col gap-4">
       <div className="flex items-center gap-3">
-        <InitialsAvatar name={p.company} className="size-12 rounded-2xl text-sm" />
+        <InitialsAvatar name={p.company} className="size-12 rounded-lg text-sm" />
         <div className="min-w-0">
-          <Link href={`/prospects/${p.id}`} className="inline-flex items-center gap-1 text-[15px] font-bold hover:text-primary">
+          <Link href={`/prospects/${p.id}`} className="inline-flex items-center gap-1 text-[15px] font-semibold hover:text-primary">
             {p.company}
             <ArrowUpRight className="size-3.5" />
           </Link>
@@ -609,24 +609,24 @@ function QueuePane({
         </div>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        <div className="flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-[13px]">
+        <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-[13px]">
           <UserRound className="size-4 text-muted-foreground" />
           {p.contact_name ?? "Dirigeant inconnu"}
         </div>
-        <div className="flex items-center gap-2 rounded-xl border bg-card px-3 py-2 text-[13px]">
-          <Mail className="size-4 text-rose-500" />
+        <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-[13px]">
+          <Mail className="size-4 text-blue-500" />
           <span className="truncate">{p.email}</span>
         </div>
       </div>
       {idea && (
-        <div className="rounded-xl bg-amber-50 px-4 py-3 text-[13px] dark:bg-amber-500/10">
-          <p className="mb-0.5 text-[11px] font-bold tracking-wide text-amber-700 uppercase dark:text-amber-300">Idée d&apos;automatisation</p>
+        <div className="rounded-lg bg-amber-50 px-4 py-3 text-[13px] dark:bg-amber-500/10">
+          <p className="mb-0.5 text-[11px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300">Idée d&apos;automatisation</p>
           {idea}
         </div>
       )}
       {hook && (
-        <div className="rounded-xl bg-violet-50 px-4 py-3 text-[13px] dark:bg-violet-500/10">
-          <p className="mb-0.5 text-[11px] font-bold tracking-wide text-violet-700 uppercase dark:text-violet-300">Accroche de Scout</p>
+        <div className="rounded-lg bg-primary/5 px-4 py-3 text-[13px]">
+          <p className="mb-0.5 text-[11px] font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">Accroche de Scout</p>
           {hook}
         </div>
       )}

@@ -45,7 +45,7 @@ export function Interactions({ prospectId, interactions }: { prospectId: string;
         <CardTitle>Historique des interactions</CardTitle>
       </CardHeader>
       <CardContent className="space-y-6">
-        <form ref={formRef} action={action} className="space-y-3 rounded-xl border border-dashed p-3">
+        <form ref={formRef} action={action} className="space-y-3 rounded-lg border border-dashed p-3">
           <input type="hidden" name="prospect_id" value={prospectId} />
           <div className="grid gap-3 sm:grid-cols-3">
             <div className="space-y-1.5">

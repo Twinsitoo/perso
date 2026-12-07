@@ -209,14 +209,14 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
 
       {/* Critères */}
       <form
-        className="animate-fade-up relative overflow-hidden rounded-3xl border bg-card p-5 shadow-soft sm:p-6"
+        className=" relative overflow-hidden rounded-lg border bg-card p-5 sm:p-6"
         onSubmit={(e) => {
           e.preventDefault();
           search(1);
         }}
       >
-        <div aria-hidden className="absolute -top-20 -right-20 size-64 rounded-full bg-violet-200/40 blur-3xl dark:bg-violet-500/15" />
-        <div aria-hidden className="absolute -bottom-24 left-10 size-56 rounded-full bg-orange-200/40 blur-3xl dark:bg-orange-500/10" />
+        <div aria-hidden className="absolute -top-20 -right-20 size-64 rounded-full bg-blue-200/40 blur-3xl dark:bg-blue-500/15" />
+        <div aria-hidden className="absolute -bottom-24 left-10 size-56 rounded-full bg-blue-200/40 blur-3xl" />
         <div className="relative grid gap-4 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_0.6fr_0.7fr]">
           <div className="space-y-1.5">
             <Label htmlFor="ag-sector">Secteur</Label>
@@ -273,8 +273,8 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
                         on
-                          ? "bg-violet-500 text-white shadow-[0_6px_14px_-6px_rgb(139_92_246/70%)]"
-                          : "bg-muted text-muted-foreground hover:bg-violet-100 hover:text-violet-700 dark:hover:bg-violet-500/20 dark:hover:text-violet-200",
+                          ? "bg-blue-500 text-white"
+                          : "bg-muted text-muted-foreground hover:bg-blue-100 hover:text-blue-700 dark:hover:bg-blue-500/20 dark:hover:text-blue-200",
                       )}
                     >
                       {on && <Check className="size-3" strokeWidth={3} />}
@@ -298,7 +298,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
       {result && (
         <>
           {/* Barre d'actions */}
-          <div className="sticky top-14 z-30 flex flex-col gap-3 rounded-2xl border bg-card/90 px-4 py-3 shadow-soft backdrop-blur md:top-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="sticky top-14 z-30 flex flex-col gap-3 rounded-lg border bg-card/90 px-4 py-3 backdrop-blur md:top-3 lg:flex-row lg:items-center lg:justify-between">
             <label className="flex items-center gap-3 text-[13px] text-muted-foreground">
               <input
                 type="checkbox"
@@ -308,11 +308,11 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
                 onChange={() => setSelected(allSelected ? new Set() : new Set(companies.map((c) => c.siren)))}
               />
               <span>
-                <span className="font-bold text-foreground tabular-nums">{result.total.toLocaleString("fr-FR")}</span> entreprises · page{" "}
+                <span className="font-semibold text-foreground tabular-nums">{result.total.toLocaleString("fr-FR")}</span> entreprises · page{" "}
                 {result.page}/{Math.max(1, result.total_pages)}
                 {result.excluded > 0 && <> · {result.excluded} exclue{result.excluded > 1 ? "s" : ""} (opposition à la prospection)</>}
                 {chosen.length > 0 && (
-                  <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">
+                  <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
                     {chosen.length} sélectionnée{chosen.length > 1 ? "s" : ""}
                   </span>
                 )}
@@ -321,7 +321,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
-                className="border-violet-200 text-violet-700 hover:bg-violet-50 dark:border-violet-500/30 dark:text-violet-200 dark:hover:bg-violet-500/10"
+                className="border-blue-200 text-blue-700 hover:bg-primary/5 dark:border-blue-500/30 dark:text-blue-200 dark:hover:bg-blue-500/10"
                 disabled={!result.ai_enabled || analysing || !companies.length}
                 onClick={analyse}
               >
@@ -330,7 +330,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
               </Button>
               <Button
                 variant="outline"
-                className="border-sky-200 text-sky-700 hover:bg-sky-50 dark:border-sky-500/30 dark:text-sky-200 dark:hover:bg-sky-500/10"
+                className="border-blue-200 text-blue-700 hover:bg-primary/5 dark:border-blue-500/30 dark:text-blue-200 dark:hover:bg-blue-500/10"
                 disabled={!result.ai_enabled || !chosen.length || enriching.size > 0}
                 onClick={() => enrich(chosen)}
               >
@@ -345,7 +345,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
           </div>
 
           {!result.ai_enabled && (
-            <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+            <p className="rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-[13px] text-foreground [&>svg]:text-amber-500">
               L&apos;IA n&apos;est pas encore branchée : la recherche fonctionne, mais Scout et Lynx demandent une clé API Claude (variable{" "}
               <code className="font-semibold">ANTHROPIC_API_KEY</code>, voir le README).
             </p>
@@ -353,7 +353,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
 
           {/* Résultats */}
           {companies.length === 0 ? (
-            <p className="rounded-2xl border bg-card px-5 py-10 text-center text-[13px] text-muted-foreground">Aucune entreprise sur cette page.</p>
+            <p className="rounded-lg border bg-card px-5 py-10 text-center text-[13px] text-muted-foreground">Aucune entreprise sur cette page.</p>
           ) : (
             <div className="grid gap-4 xl:grid-cols-2">
               {companies.map((c, i) => (
@@ -410,20 +410,20 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
 /** État d'attente : le radar de Scout. */
 function ScoutIdle({ searching = false }: { searching?: boolean }) {
   return (
-    <div className="animate-fade-up grid place-items-center gap-5 rounded-3xl border border-dashed bg-card/60 px-6 py-14 text-center">
+    <div className=" grid place-items-center gap-5 rounded-lg border border-dashed bg-card/60 px-6 py-14 text-center">
       <div className="relative grid size-32 place-items-center">
-        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-violet-400/30" />
-        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-orange-300/30 [animation-delay:1.2s]" />
-        <span className="absolute inset-3 rounded-full border-2 border-dashed border-violet-300/60 dark:border-violet-500/40" />
+        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-blue-400/30" />
+        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-blue-300/30 [animation-delay:1.2s]" />
+        <span className="absolute inset-3 rounded-full border-2 border-dashed border-blue-300/60 dark:border-blue-500/40" />
         <span className={cn("absolute inset-3 rounded-full", searching ? "animate-spin" : "animate-spin-slow")}>
-          <span className="absolute top-0 left-1/2 size-2.5 -translate-x-1/2 rounded-full bg-violet-500" />
+          <span className="absolute top-0 left-1/2 size-2.5 -translate-x-1/2 rounded-full bg-blue-500" />
         </span>
-        <span className="grid size-16 place-items-center rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 text-white shadow-lift">
+        <span className="grid size-16 place-items-center rounded-lg bg-primary text-primary-foreground">
           <Radar className="size-8" />
         </span>
       </div>
       <div>
-        <p className="text-base font-bold">{searching ? "Scout fouille le registre…" : "Scout est prêt à partir en chasse"}</p>
+        <p className="text-base font-semibold">{searching ? "Scout fouille le registre…" : "Scout est prêt à partir en chasse"}</p>
         <p className="mx-auto mt-1 max-w-md text-[13px] text-muted-foreground">
           {searching
             ? "Il récupère les PME actives (toute la France si tu ne mets pas de département), avec leurs dirigeants et leurs chiffres."
@@ -455,7 +455,7 @@ function ScoreRing({ score }: { score: number }) {
           style={{ transition: "stroke-dashoffset 1s cubic-bezier(.2,.7,.2,1)" }}
         />
       </svg>
-      <span className="text-[13px] font-extrabold tabular-nums">{score}</span>
+      <span className="text-[13px] font-semibold tabular-nums">{score}</span>
     </span>
   );
 }
@@ -465,7 +465,7 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button
       type="button"
-      className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-violet-700 hover:bg-white dark:bg-white/10 dark:text-violet-200"
+      className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-white dark:bg-white/10 dark:text-blue-200"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -488,7 +488,7 @@ function ContactChip({ href, icon: Icon, tone, children }: { href: string; icon:
       href={href}
       target={href.startsWith("http") ? "_blank" : undefined}
       rel="noreferrer"
-      className={cn("inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2.5 py-1 text-[11px] font-semibold transition-transform hover:-translate-y-0.5", tone)}
+      className={cn("inline-flex max-w-full items-center gap-1.5 truncate rounded-full px-2.5 py-1 text-[11px] font-semibold transition-transform", tone)}
     >
       <Icon className="size-3.5 shrink-0" />
       <span className="truncate">{children}</span>
@@ -526,7 +526,7 @@ function CompanyCard({
   return (
     <article
       className={cn(
-        "animate-fade-up flex flex-col gap-3 rounded-2xl border bg-card p-4 shadow-soft transition-all hover:shadow-lift sm:p-5",
+        " flex flex-col gap-3 rounded-lg border bg-card p-4 transition-all sm:p-5",
         checked && "ring-2 ring-primary/60",
         inPipeline && "opacity-70",
       )}
@@ -540,12 +540,12 @@ function CompanyCard({
           checked={checked}
           onChange={onToggle}
         />
-        {c.score != null ? <ScoreRing score={c.score} /> : <InitialsAvatar name={c.name} className="size-12 rounded-2xl text-sm" />}
+        {c.score != null ? <ScoreRing score={c.score} /> : <InitialsAvatar name={c.name} className="size-12 rounded-lg text-sm" />}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[15px] leading-tight font-bold">{c.name}</p>
+            <p className="text-[15px] leading-tight font-semibold">{c.name}</p>
             {inPipeline && (
-              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+              <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                 Dans le pipeline
               </span>
             )}
@@ -563,19 +563,19 @@ function CompanyCard({
       {c.reason && <p className="text-[13px] text-muted-foreground">{c.reason}</p>}
 
       {c.idea && (
-        <div className="flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-[13px] text-amber-950 dark:bg-amber-500/10 dark:text-amber-100">
+        <div className="flex gap-2 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-[13px] text-foreground">
           <Lightbulb className="mt-0.5 size-4 shrink-0 text-amber-500" />
           <p>{c.idea}</p>
         </div>
       )}
 
       {c.hook && (
-        <div className="rounded-xl bg-violet-50 px-3 py-2.5 dark:bg-violet-500/10">
+        <div className="rounded-lg bg-primary/5 px-3 py-2.5">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-bold tracking-wide text-violet-700 uppercase dark:text-violet-300">Accroche de Scout</span>
+            <span className="text-[11px] font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">Accroche de Scout</span>
             <CopyButton text={c.hook} />
           </div>
-          <p className="text-[13px] text-violet-950 dark:text-violet-100">{c.hook}</p>
+          <p className="text-[13px] text-blue-950 dark:text-blue-100">{c.hook}</p>
         </div>
       )}
 
@@ -588,21 +588,21 @@ function CompanyCard({
           </span>
         )}
         {c.phone && (
-          <ContactChip href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} icon={Phone} tone="bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+          <ContactChip href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} icon={Phone} tone="bg-amber-500/10 text-amber-600 dark:text-amber-400">
             {c.phone}
           </ContactChip>
         )}
         {c.email && (
-          <ContactChip href={`mailto:${c.email}`} icon={Mail} tone="bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200">
+          <ContactChip href={`mailto:${c.email}`} icon={Mail} tone="bg-primary/10 text-primary">
             {c.email}
           </ContactChip>
         )}
         {c.website && (
-          <ContactChip href={c.website} icon={Globe} tone="bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-200">
+          <ContactChip href={c.website} icon={Globe} tone="bg-primary/10 text-primary">
             {c.website.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "")}
           </ContactChip>
         )}
-        <ContactChip href={c.linkedin_url ?? linkedinSearch} icon={LinkedinIcon} tone="bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-200">
+        <ContactChip href={c.linkedin_url ?? linkedinSearch} icon={LinkedinIcon} tone="bg-primary/10 text-primary">
           {c.linkedin_url ? "LinkedIn" : "Chercher sur LinkedIn"}
         </ContactChip>
         <ContactChip href={`https://annuaire-entreprises.data.gouv.fr/entreprise/${c.siren}`} icon={Building2} tone="bg-muted text-muted-foreground">
@@ -618,7 +618,7 @@ function CompanyCard({
 
       <div className="mt-auto flex items-center justify-end gap-2 border-t pt-3">
         {aiEnabled && !hasContacts && (
-          <Button variant="ghost" size="sm" className="text-sky-700 dark:text-sky-300" disabled={enriching} onClick={onEnrich}>
+          <Button variant="ghost" size="sm" className="text-blue-700 dark:text-blue-300" disabled={enriching} onClick={onEnrich}>
             {enriching ? <Loader2 className="animate-spin" /> : <ScanSearch />}
             {enriching ? "Lynx cherche…" : "Lynx : coordonnées"}
           </Button>

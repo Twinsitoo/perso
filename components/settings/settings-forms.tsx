@@ -119,7 +119,7 @@ export function StagesEditor({ initial, counts }: { initial: Stage[]; counts: Re
           {stages.map((s, i) => {
             const isOpen = s.type === "open";
             return (
-              <li key={s.key} className="flex flex-wrap items-center gap-2 rounded-xl border bg-background/50 p-2 sm:flex-nowrap">
+              <li key={s.key} className="flex flex-wrap items-center gap-2 rounded-lg border bg-background/50 p-2 sm:flex-nowrap">
                 <span className={cn("ml-1 size-2.5 shrink-0 rounded-full", stageColor(s.color).dot)} />
                 <Input
                   value={s.label}

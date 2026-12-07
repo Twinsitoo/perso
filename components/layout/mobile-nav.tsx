@@ -13,7 +13,7 @@ export function MobileNav({ counts }: { counts: NavCounts }) {
       <Logo />
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger
-          className="grid size-9 place-items-center rounded-xl text-muted-foreground hover:bg-accent hover:text-foreground"
+          className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
           aria-label="Ouvrir le menu"
         >
           <Menu className="size-5" />

@@ -9,7 +9,7 @@ function RevenueTooltip({ active, payload }: { active?: boolean; payload?: { pay
   if (!active || !payload?.length) return null;
   const r = payload[0].payload;
   return (
-    <div className="rounded-xl border bg-popover px-3 py-2 text-xs shadow-lift">
+    <div className="rounded-lg border bg-popover px-3 py-2 text-xs">
       <p className="font-semibold first-letter:uppercase">{monthLabel(r.key, true)}</p>
       <p className="mt-0.5 text-muted-foreground tabular-nums">
         <span className="font-semibold text-foreground">{formatEUR(r.revenue)}</span> · {r.deals} signature{r.deals > 1 ? "s" : ""}

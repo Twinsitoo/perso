@@ -31,7 +31,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen">
       <Sidebar counts={counts} />
       <div className="relative flex min-w-0 flex-1 flex-col">
-        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-72 bg-[radial-gradient(60%_100%_at_70%_0%,oklch(0.93_0.07_65/55%),transparent)] dark:bg-[radial-gradient(60%_100%_at_70%_0%,oklch(0.4_0.1_50/25%),transparent)]" />
         <MobileNav counts={counts} />
         <main className="relative mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 md:px-10 md:py-9">{children}</main>
       </div>
@@ -45,10 +44,10 @@ function PageSkeleton() {
       <Skeleton className="h-8 w-56" />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-28 rounded-2xl" />
+          <Skeleton key={i} className="h-28 rounded-lg" />
         ))}
       </div>
-      <Skeleton className="h-80 rounded-2xl" />
+      <Skeleton className="h-80 rounded-lg" />
     </div>
   );
 }

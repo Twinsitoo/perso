@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { Activity, ArrowRight, Bot, Check, Circle, Loader2, Pause, Play, Power, RotateCcw, Sparkles, TriangleAlert, Zap } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -16,7 +16,6 @@ import { addDaysYMD, formatDate, todayYMD, toYMD } from "@/lib/format";
 import { AGENT_SOURCE, agentSettings, runAgendaAgent, updateTask, type AppData } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import { useAgentStatus } from "./use-agent-status";
-import { PLANETS, Planet, SpaceBackdrop, Sun } from "./space";
 import { CostCard } from "./cost-card";
 
 /** Lance les agents et dit à l'utilisateur ce que chacun a fait (ou pourquoi il n'a rien fait). */
@@ -29,44 +28,6 @@ async function runNow(key?: AutoAgent) {
     else if (r.ran) toast.success(text);
     else toast(text);
   }
-}
-
-/* ---------- Géométrie du système (viewBox 1000 × 700) ---------- */
-
-const W = 1000;
-const H = 700;
-const SUN = { x: 500, y: 320 };
-/** Aplatissement des orbites (vue en perspective). */
-const TILT = 0.4;
-const POSITIONS: Record<Exclude<AgentKey, "chef">, { x: number; y: number }> = {
-  prospection: { x: 190, y: 150 },
-  coordonnees: { x: 800, y: 175 },
-  emails: { x: 175, y: 470 },
-  agenda: { x: 830, y: 455 },
-  appels: { x: 520, y: 565 },
-};
-
-/** Orbite (ellipse centrée sur le soleil) qui passe par la planète. */
-function orbitOf(p: { x: number; y: number }) {
-  const dx = p.x - SUN.x;
-  const dy = p.y - SUN.y;
-  const rx = Math.hypot(dx, dy / TILT);
-  return { rx, ry: rx * TILT };
-}
-
-const pct = (p: { x: number; y: number }) => ({ left: `${(p.x / W) * 100}%`, top: `${(p.y / H) * 100}%` });
-
-function subscribeMotion(cb: () => void) {
-  const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-}
-function useReducedMotion() {
-  return useSyncExternalStore(
-    subscribeMotion,
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => true,
-  );
 }
 
 /* ---------- Statistiques par agent ---------- */
@@ -193,7 +154,7 @@ export function AgentsView({ data }: { data: AppData }) {
       />
 
       {status && !status.ai && (
-        <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+        <div className="flex items-start gap-3 rounded-lg border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 text-[13px] text-foreground [&>svg]:text-amber-500">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <p>
             L&apos;IA n&apos;est pas configurée (variable ANTHROPIC_API_KEY, voir le README).
@@ -218,7 +179,7 @@ export function AgentsView({ data }: { data: AppData }) {
       </div>
 
       {!auto.owner && auto.running && autopilotOn && auto.engine === "browser" && (
-        <p className="rounded-2xl border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
+        <p className="rounded-lg border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
           Le pilote automatique tourne déjà dans un autre onglet de RonyIA : ici tu vois les résultats, les agents ne travaillent pas en double.
         </p>
       )}
@@ -234,59 +195,28 @@ export function AgentsView({ data }: { data: AppData }) {
   );
 }
 
-/* ---------- Le système solaire : Atlas au centre, une planète par agent ---------- */
+/* ---------- L'équipe : une ligne par agent ---------- */
 
 type NodeTone = { dot: string; label: string; ping?: boolean };
 
 function nodeTone(key: AgentKey, st: AgentStat, worker: WorkerState | null): NodeTone {
-  if (st.state === "working" || worker?.status === "working") return { dot: "bg-sky-400", label: "Au travail", ping: true };
-  if (key === "appels") return Number(st.value) > 0 ? { dot: "bg-amber-400", label: "À toi de jouer", ping: true } : { dot: "bg-white/40", label: "Rien à faire" };
+  if (st.state === "working" || worker?.status === "working") return { dot: "bg-primary", label: "Au travail", ping: true };
+  if (key === "appels") return Number(st.value) > 0 ? { dot: "bg-primary", label: "À toi de jouer" } : { dot: "bg-muted-foreground/40", label: "Rien à faire" };
   if (worker) {
-    if (worker.status === "blocked") return { dot: "bg-amber-400", label: "Bloqué" };
-    if (worker.status === "error") return { dot: "bg-red-400", label: "Erreur" };
-    if (worker.status === "paused" || worker.status === "off") return { dot: "bg-white/40", label: worker.status === "paused" ? "En pause" : "Coupé" };
-    return { dot: "bg-emerald-400", label: "En veille" };
+    if (worker.status === "blocked") return { dot: "bg-amber-500", label: "Bloqué" };
+    if (worker.status === "error") return { dot: "bg-red-500", label: "Erreur" };
+    if (worker.status === "paused" || worker.status === "off") return { dot: "bg-muted-foreground/40", label: worker.status === "paused" ? "En pause" : "Coupé" };
+    return { dot: "bg-emerald-500", label: "En veille" };
   }
-  if (st.state === "done") return { dot: "bg-emerald-400", label: "Terminé" };
-  return { dot: "bg-white/40", label: "Prêt" };
-}
-
-/** Rendu d'un astre : soleil pour Atlas, planète pour les autres. */
-export function AgentBody({ agent, animate, className }: { agent: AgentKey; animate: boolean; className?: string }) {
-  return agent === "chef" ? <Sun animate={animate} className={className} /> : <Planet agent={agent} animate={animate} className={className} />;
+  if (st.state === "done") return { dot: "bg-emerald-500", label: "Terminé" };
+  return { dot: "bg-muted-foreground/40", label: "Prêt" };
 }
 
 function StatusDot({ tone }: { tone: NodeTone }) {
   return (
     <span className="relative flex size-1.5 shrink-0">
-      {tone.ping && <span className={cn("absolute inset-0 animate-ping rounded-full", tone.dot)} />}
+      {tone.ping && <span className={cn("absolute inset-0 animate-ping rounded-full opacity-60", tone.dot)} />}
       <span className={cn("relative size-1.5 rounded-full", tone.dot)} />
-    </span>
-  );
-}
-
-/** Étiquette sous un astre : emblème, nom, état, chiffre clé. */
-function BodyLabel({ a, st, tone, active }: { a: AgentProfile; st: AgentStat; tone: NodeTone; active: boolean }) {
-  const Icon = a.icon;
-  const tint = `color-mix(in oklab, ${a.color.hex} 45%, white)`;
-  return (
-    <span className="flex flex-col items-center gap-1">
-      <span
-        className="inline-flex items-center gap-1.5 rounded-full border bg-black/45 py-1 pr-2.5 pl-1.5 whitespace-nowrap backdrop-blur-md transition-colors"
-        style={{ borderColor: active ? `${a.color.hex}cc` : "rgb(255 255 255 / 12%)", boxShadow: active ? `0 0 24px -6px ${a.color.hex}` : undefined }}
-      >
-        <span className="grid size-5 place-items-center rounded-full" style={{ background: `${a.color.hex}33`, color: tint }}>
-          <Icon className="size-3.5" />
-        </span>
-        <span className="text-[13px] font-bold text-white">{a.name}</span>
-        <span className="flex items-center gap-1 text-[9px] font-semibold tracking-wider text-white/55 uppercase">
-          <StatusDot tone={tone} />
-          {tone.label}
-        </span>
-      </span>
-      <span className="text-[11px] whitespace-nowrap text-white/60 drop-shadow">
-        <span className="font-bold text-white tabular-nums">{st.value}</span> {st.label}
-      </span>
     </span>
   );
 }
@@ -308,189 +238,62 @@ function Hub({
   busy: boolean;
   autoLabel: string | null;
 }) {
-  const reduced = useReducedMotion();
-  const animate = !reduced;
-  const chiefStat = stats.chef;
   const workerOf = (k: AgentKey) => (workers && isAuto(k) ? workers[k] : null);
-  const chiefTone: NodeTone = busy || chiefStat.state === "working" ? { dot: "bg-sky-400", label: "Coordonne", ping: true } : { dot: "bg-orange-400", label: "Agent mère" };
-  const planets = team.filter((a): a is AgentProfile & { key: Exclude<AgentKey, "chef"> } => a.key !== "chef");
+  const chiefTone: NodeTone = busy || stats.chef.state === "working" ? { dot: "bg-primary", label: "Coordonne", ping: true } : { dot: "bg-emerald-500", label: "Agent mère" };
+  const rows = [CHIEF, ...team];
 
   return (
-    <section className="relative isolate overflow-hidden rounded-3xl border border-white/10 text-white shadow-lift [container-type:inline-size]">
-      <SpaceBackdrop animate={animate} />
-
-      <div className="relative flex items-center justify-between px-5 pt-4">
-        <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.2em] text-white/60 uppercase">
-          <span className="h-px w-5 bg-gradient-to-r from-transparent to-orange-400" />
-          Système Atlas
-        </p>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 backdrop-blur-md">
-          <span className="relative flex size-1.5">
-            <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400" />
-            <span className="relative size-1.5 rounded-full bg-emerald-400" />
-          </span>
+    <section className="overflow-hidden rounded-lg border bg-card">
+      <div className="flex items-center justify-between border-b px-5 py-3">
+        <p className="text-[13px] font-semibold">Équipe</p>
+        <span className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <StatusDot tone={{ dot: busy ? "bg-primary" : "bg-emerald-500", label: "", ping: busy }} />
           {autoLabel ?? (busy ? "Équipe en action" : `${AGENTS.length + 1} agents prêts`)}
         </span>
       </div>
-
-      {/* Grand écran : le système solaire */}
-      <div className="relative mx-auto hidden aspect-[1000/700] w-full max-w-[1100px] md:block">
-        <svg viewBox={`0 0 ${W} ${H}`} className="absolute inset-0 size-full" aria-hidden>
-          <defs>
-            {planets.map((a) => (
-              <linearGradient key={a.key} id={`beam-${a.key}`} gradientUnits="userSpaceOnUse" x1={SUN.x} y1={SUN.y} x2={POSITIONS[a.key].x} y2={POSITIONS[a.key].y}>
-                <stop offset="0%" stopColor="#fdba74" stopOpacity="0.7" />
-                <stop offset="100%" stopColor={a.color.hex} stopOpacity="0.9" />
-              </linearGradient>
-            ))}
-          </defs>
-
-          {/* orbites */}
-          {planets.map((a, i) => {
-            const { rx, ry } = orbitOf(POSITIONS[a.key]);
-            const active = selected === a.key;
-            const path = `M ${SUN.x - rx} ${SUN.y} A ${rx} ${ry} 0 1 1 ${SUN.x + rx} ${SUN.y} A ${rx} ${ry} 0 1 1 ${SUN.x - rx} ${SUN.y}`;
-            return (
-              <g key={a.key}>
-                <ellipse
-                  cx={SUN.x}
-                  cy={SUN.y}
-                  rx={rx}
-                  ry={ry}
-                  fill="none"
-                  stroke={active ? a.color.hex : "white"}
-                  strokeOpacity={active ? 0.55 : 0.09}
-                  strokeWidth={active ? 1.6 : 1}
-                  strokeDasharray={i % 2 ? "2 7" : undefined}
-                />
-                {animate && (
-                  <circle r="2" fill={a.color.hex} style={{ filter: `drop-shadow(0 0 4px ${a.color.hex})` }}>
-                    <animateMotion dur={`${70 + i * 18}s`} repeatCount="indefinite" path={path} />
-                  </circle>
-                )}
-              </g>
-            );
-          })}
-
-          {/* liaisons : Atlas parle à chaque agent */}
-          {planets.map((a, i) => {
-            const p = POSITIONS[a.key];
-            const working = stats[a.key].state === "working" || workerOf(a.key)?.status === "working";
-            const active = selected === a.key;
-            return (
-              <line
-                key={a.key}
-                x1={SUN.x}
-                y1={SUN.y}
-                x2={p.x}
-                y2={p.y}
-                stroke={`url(#beam-${a.key})`}
-                strokeOpacity={active || working ? 0.75 : 0.22}
-                strokeWidth={active || working ? 1.6 : 1}
-                strokeDasharray="3 12"
-                strokeLinecap="round"
-                className={animate ? "animate-dash" : undefined}
-                style={{ animationDuration: working ? "0.6s" : `${1.6 + i * 0.2}s` }}
-              />
-            );
-          })}
-        </svg>
-
-        {/* Atlas, le soleil */}
-        <button
-          type="button"
-          onClick={() => onSelect("chef")}
-          className="group absolute -translate-x-1/2 -translate-y-1/2 outline-none"
-          style={{ ...pct(SUN), width: "clamp(150px, 27cqw, 270px)" }}
-          aria-label="Atlas, agent mère"
-          aria-pressed={selected === "chef"}
-        >
-          <span className="block transition-transform duration-500 group-hover:scale-105 group-focus-visible:scale-105">
-            <Sun animate={animate} className="block w-full" />
-          </span>
-          <span className="absolute top-[78%] left-1/2 -translate-x-1/2">
-            <BodyLabel a={CHIEF} st={chiefStat} tone={chiefTone} active={selected === "chef"} />
-          </span>
-        </button>
-
-        {/* Les planètes */}
-        {planets.map((a, i) => {
-          const spec = PLANETS[a.key];
-          const st = stats[a.key];
-          const tone = nodeTone(a.key, st, workerOf(a.key));
-          const active = selected === a.key;
-          return (
-            <button
-              key={a.key}
-              type="button"
-              onClick={() => onSelect(a.key)}
-              className="group absolute -translate-x-1/2 -translate-y-1/2 outline-none"
-              style={{ ...pct(POSITIONS[a.key]), width: `calc(${spec.scale} * clamp(100px, 19cqw, 190px))` }}
-              aria-label={`${a.name}, ${a.role}`}
-              aria-pressed={active}
-            >
-              <span className="animate-float relative block" style={{ animationDelay: `${i * 0.7}s` }}>
-                {tone.ping && <span className="animate-pulse-ring absolute inset-[22%] rounded-full" style={{ background: `${a.color.hex}55` }} />}
-                {active && (
-                  <span
-                    aria-hidden
-                    className="animate-spin-slow absolute inset-[14%] rounded-full border-2 border-dashed"
-                    style={{ borderColor: `${a.color.hex}aa` }}
-                  />
-                )}
-                <span className="block transition-transform duration-500 group-hover:scale-110 group-focus-visible:scale-110">
-                  <Planet agent={a.key} animate={animate} className="block w-full" />
-                </span>
-              </span>
-              <span className="absolute top-[80%] left-1/2 -translate-x-1/2">
-                <BodyLabel a={a} st={st} tone={tone} active={active} />
-              </span>
-            </button>
-          );
-        })}
+      <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)] gap-4 border-b px-5 py-2 text-[11px] font-medium tracking-wide text-muted-foreground uppercase sm:grid">
+        <span>Agent</span>
+        <span>Statut</span>
+        <span className="text-right">Activité</span>
       </div>
-
-      {/* Petit écran : le soleil puis les planètes en liste */}
-      <div className="relative space-y-3 p-4 md:hidden">
-        <button type="button" onClick={() => onSelect("chef")} className="group mx-auto flex w-full flex-col items-center gap-1 outline-none" aria-pressed={selected === "chef"}>
-          <Sun animate={animate} className="w-44" />
-          <span className="-mt-6">
-            <BodyLabel a={CHIEF} st={chiefStat} tone={chiefTone} active={selected === "chef"} />
-          </span>
-        </button>
-        <div className="grid grid-cols-2 gap-2.5 pt-2">
-          {planets.map((a, i) => {
-            const st = stats[a.key];
-            const tone = nodeTone(a.key, st, workerOf(a.key));
-            const active = selected === a.key;
-            return (
+      <ul>
+        {rows.map((a) => {
+          const st = stats[a.key];
+          const tone = a.key === "chef" ? chiefTone : nodeTone(a.key, st, workerOf(a.key));
+          const active = selected === a.key;
+          const Icon = a.icon;
+          return (
+            <li key={a.key} className="border-b last:border-b-0">
               <button
-                key={a.key}
                 type="button"
                 onClick={() => onSelect(a.key)}
                 aria-pressed={active}
                 className={cn(
-                  "flex items-center gap-2 rounded-2xl border bg-white/[0.05] p-2 text-left outline-none backdrop-blur-md",
-                  planets.length % 2 === 1 && i === planets.length - 1 && "col-span-2",
+                  "relative grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-4 px-5 py-3.5 text-left transition-colors outline-none hover:bg-accent/40 focus-visible:bg-accent/40 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]",
+                  active && "bg-accent/50 before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary",
                 )}
-                style={{ borderColor: active ? `${a.color.hex}cc` : "rgb(255 255 255 / 10%)" }}
               >
-                <Planet agent={a.key} animate={animate} className="size-16 shrink-0" />
-                <span className="min-w-0">
-                  <span className="block text-[14px] font-bold">{a.name}</span>
-                  <span className="flex items-center gap-1 text-[9px] font-semibold tracking-wider text-white/55 uppercase">
-                    <StatusDot tone={tone} />
-                    {tone.label}
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className={cn("grid size-8 shrink-0 place-items-center rounded-md border bg-background", active ? "text-primary" : "text-muted-foreground")}>
+                    <Icon className="size-4" strokeWidth={1.75} />
                   </span>
-                  <span className="block truncate text-[11px] text-white/60">
-                    <span className="font-bold text-white">{st.value}</span> {st.label}
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-semibold">{a.name}</span>
+                    <span className="block truncate text-[12px] text-muted-foreground">{a.role}</span>
                   </span>
                 </span>
+                <span className="hidden items-center gap-2 text-[12px] text-muted-foreground sm:flex">
+                  <StatusDot tone={tone} />
+                  {tone.label}
+                </span>
+                <span className="text-right text-[12px] text-muted-foreground">
+                  <span className="text-[15px] font-semibold text-foreground tabular-nums">{st.value}</span> {st.label}
+                </span>
               </button>
-            );
-          })}
-        </div>
-      </div>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }
@@ -519,7 +322,6 @@ function AgentPanel({
   paused: boolean;
 }) {
   const [working, setWorking] = useState(false);
-  const reduced = useReducedMotion();
   const Icon = profile.icon;
   const missing = missingContacts(data);
 
@@ -600,43 +402,30 @@ function AgentPanel({
   };
 
   return (
-    <aside className="animate-fade-up flex flex-col overflow-hidden rounded-3xl border bg-card shadow-soft">
-      <div className="relative isolate overflow-hidden px-5 pt-4 pb-4 text-white">
-        <SpaceBackdrop animate={!reduced} density={70} />
-        <span
-          aria-hidden
-          className="absolute -top-1/3 -left-1/4 -z-10 size-[90%] rounded-full opacity-35 mix-blend-screen blur-3xl"
-          style={{ background: profile.color.hex }}
-        />
-        <div className="flex items-center gap-3">
-          <AgentBody agent={profile.key} animate={!reduced} className={profile.key === "chef" ? "-my-4 -ml-3 size-28 shrink-0" : "-my-3 -ml-2 size-24 shrink-0"} />
-          <div className="min-w-0">
-            <p className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[0.18em] text-white/50 uppercase">
-              <Icon className="size-3.5" style={{ color: `color-mix(in oklab, ${profile.color.hex} 50%, white)` }} />
-              {profile.key === "chef" ? "Soleil" : "Planète"}
-            </p>
-            <p className="text-xl leading-tight font-extrabold tracking-tight">{profile.name}</p>
-            <p className="text-xs font-semibold" style={{ color: `color-mix(in oklab, ${profile.color.hex} 55%, white)` }}>
-              {profile.role}
-            </p>
-          </div>
-          {stat.state !== "idle" && (
-            <span
-              className={cn(
-                "ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold uppercase",
-                stat.state === "working" ? "bg-sky-500 text-white" : "bg-emerald-500 text-white",
-              )}
-            >
-              {stat.state === "working" ? "En action" : "Terminé"}
-            </span>
-          )}
+    <aside className=" flex flex-col overflow-hidden rounded-lg border bg-card">
+      <div className="flex items-center gap-3 border-b px-5 py-4">
+        <span className="grid size-10 shrink-0 place-items-center rounded-md border bg-background text-primary">
+          <Icon className="size-5" strokeWidth={1.75} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[15px] leading-tight font-semibold">{profile.name}</p>
+          <p className="text-[12px] text-muted-foreground">{profile.role}</p>
         </div>
-        <p className="mt-3.5 text-[13px] font-medium text-white/75 italic">« {profile.tagline} »</p>
+        {stat.state !== "idle" && (
+          <span
+            className={cn(
+              "ml-auto rounded px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase",
+              stat.state === "working" ? "bg-primary/15 text-primary" : "bg-emerald-500/15 text-emerald-500",
+            )}
+          >
+            {stat.state === "working" ? "En action" : "Terminé"}
+          </span>
+        )}
       </div>
 
       <div className="flex flex-1 flex-col gap-4 p-5">
         <div className="flex items-end gap-2">
-          <span className="text-4xl leading-none font-extrabold tabular-nums">{stat.value}</span>
+          <span className="text-3xl leading-none font-semibold tabular-nums">{stat.value}</span>
           <span className="pb-1 text-xs text-muted-foreground">{stat.label}</span>
         </div>
 
@@ -644,7 +433,7 @@ function AgentPanel({
 
         <div className="flex flex-wrap gap-1.5">
           {profile.skills.map((s) => (
-            <span key={s} className={cn("rounded-full px-2.5 py-1 text-[11px] font-semibold", profile.color.soft, profile.color.text)}>
+            <span key={s} className="rounded border px-2 py-0.5 text-[11px] text-muted-foreground">
               {s}
             </span>
           ))}
@@ -653,7 +442,7 @@ function AgentPanel({
         {autopilotOn && worker && <WorkerLive worker={worker} />}
 
         {stat.tasks.length > 0 && profile.key !== "chef" && (
-          <div className="space-y-2 rounded-2xl border bg-background/60 p-3">
+          <div className="space-y-2 rounded-lg border bg-background/60 p-3">
             <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Mission du jour</p>
             {stat.tasks.map((t) => (
               <div key={t.id} className="text-[12px]">
@@ -691,14 +480,14 @@ function PlanCard({ plan, isToday }: { plan: AppData["plan"]; isToday: boolean }
   const total = plan?.tasks.length ?? 0;
   const pct = total ? Math.round((done / total) * 100) : 0;
   return (
-    <section className="overflow-hidden rounded-3xl border bg-card shadow-soft">
+    <section className="overflow-hidden rounded-lg border bg-card">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
         <div className="flex items-center gap-3">
-          <span className="grid size-9 place-items-center rounded-xl bg-brand text-white">
+          <span className="grid size-9 place-items-center rounded-md border bg-background text-muted-foreground">
             <Sparkles className="size-4" />
           </span>
           <div>
-            <h2 className="text-[15px] font-bold">Plan du jour d&apos;Atlas</h2>
+            <h2 className="text-[15px] font-semibold">Plan du jour d&apos;Atlas</h2>
             <p className="text-xs text-muted-foreground">
               {plan ? (isToday ? "Aujourd'hui" : `Dernier plan : ${formatDate(plan.date)}`) : "Pas encore de plan"}
             </p>
@@ -707,7 +496,7 @@ function PlanCard({ plan, isToday }: { plan: AppData["plan"]; isToday: boolean }
         {plan && (
           <div className="flex items-center gap-3">
             <div className="h-2 w-36 overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-brand transition-all duration-700" style={{ width: `${pct}%` }} />
+              <div className="h-full rounded-full bg-primary transition-all duration-700" style={{ width: `${pct}%` }} />
             </div>
             <span className="text-xs font-semibold tabular-nums">
               {done}/{total}
@@ -727,8 +516,8 @@ function PlanCard({ plan, isToday }: { plan: AppData["plan"]; isToday: boolean }
       ) : (
         <>
           <div className="px-5 pt-4">
-            <div className={cn("relative rounded-2xl bg-orange-50 px-4 py-3 text-[13px] leading-relaxed dark:bg-orange-500/10", !isToday && "opacity-70")}>
-              <span className="mb-1 block text-[11px] font-bold tracking-wider text-orange-600 uppercase dark:text-orange-300">Briefing d&apos;Atlas</span>
+            <div className={cn("relative rounded-lg bg-primary/5 px-4 py-3 text-[13px] leading-relaxed", !isToday && "opacity-70")}>
+              <span className="mb-1 block text-[11px] font-semibold tracking-wider text-blue-600 uppercase dark:text-blue-300">Briefing d&apos;Atlas</span>
               {plan.briefing}
             </div>
           </div>
@@ -751,21 +540,21 @@ function TaskRow({ task, index, stale }: { task: TeamTask; index: number; stale:
   return (
     <li
       className={cn(
-        "animate-fade-up flex gap-3 rounded-2xl border px-4 py-3 transition-colors",
+        " flex gap-3 rounded-lg border px-4 py-3 transition-colors",
         task.status === "done" && "bg-emerald-50/50 dark:bg-emerald-500/5",
-        task.status === "running" && "border-sky-300 bg-sky-50/60 dark:border-sky-500/40 dark:bg-sky-500/10",
+        task.status === "running" && "border-blue-300 bg-primary/5/60 dark:border-blue-500/40",
         task.status === "error" && "border-red-200 bg-red-50/50 dark:border-red-500/30 dark:bg-red-500/10",
         stale && "opacity-60",
       )}
       style={{ animationDelay: `${index * 60}ms` }}
     >
-      <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", a.color.soft)}>
+      <span className={cn("grid size-9 shrink-0 place-items-center rounded-lg", a.color.soft)}>
         <AgentIcon className={cn("size-4", a.color.text)} />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <p className="text-[13px] font-semibold">{task.title}</p>
-          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", a.color.soft, a.color.text)}>{a.name}</span>
+          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", a.color.soft, a.color.text)}>{a.name}</span>
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">{task.detail}</p>
         {task.result && (
@@ -791,7 +580,7 @@ function TaskRow({ task, index, stale }: { task: TeamTask; index: number; stale:
           <StatusIcon
             className={cn(
               "mt-1 size-5",
-              task.status === "running" && "animate-spin text-sky-500",
+              task.status === "running" && "animate-spin text-blue-500",
               task.status === "done" && "text-emerald-500",
               task.status === "error" && "text-red-500",
               task.status === "todo" && "text-muted-foreground/40",
@@ -814,15 +603,15 @@ function AutopilotSwitch({ on, working }: { on: boolean; working: number }) {
       aria-label="Pilote automatique"
       onClick={() => setAutopilot(!on)}
       className={cn(
-        "group inline-flex h-11 items-center gap-3 rounded-xl border px-3 text-sm font-semibold transition-all",
-        on ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-200" : "bg-card text-muted-foreground",
+        "group inline-flex h-10 items-center gap-3 rounded-lg border bg-card px-3 text-[13px] font-medium transition-colors",
+        on ? "text-foreground" : "text-muted-foreground",
       )}
     >
-      <span className={cn("relative h-6 w-11 rounded-full transition-colors", on ? "bg-emerald-500" : "bg-muted-foreground/30")}>
-        <span className={cn("absolute top-0.5 left-0.5 size-5 rounded-full bg-white shadow transition-transform", on && "translate-x-5")} />
+      <span className={cn("relative h-5 w-9 rounded-full transition-colors", on ? "bg-primary" : "bg-muted-foreground/30")}>
+        <span className={cn("absolute top-0.5 left-0.5 size-4 rounded-full bg-white transition-transform", on && "translate-x-4")} />
       </span>
       <span className="flex items-center gap-1.5">
-        <Power className="size-4" />
+        <Power className="size-3.5" />
         Pilote auto
         {on && working > 0 && <Loader2 className="size-3.5 animate-spin" />}
       </span>
@@ -831,21 +620,21 @@ function AutopilotSwitch({ on, working }: { on: boolean; working: number }) {
 }
 
 const WORKER_LABEL: Record<WorkerState["status"], { label: string; cls: string }> = {
-  working: { label: "Au travail", cls: "bg-sky-500 text-white" },
-  idle: { label: "En veille", cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300" },
+  working: { label: "Au travail", cls: "bg-blue-500 text-white" },
+  idle: { label: "En veille", cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
   paused: { label: "En pause", cls: "bg-muted text-muted-foreground" },
   off: { label: "Coupé", cls: "bg-muted text-muted-foreground" },
-  blocked: { label: "Bloqué", cls: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200" },
+  blocked: { label: "Bloqué", cls: "bg-amber-500/10 text-amber-600 dark:text-amber-400" },
   error: { label: "Erreur", cls: "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300" },
 };
 
 function WorkerLive({ worker }: { worker: WorkerState }) {
   const s = WORKER_LABEL[worker.status];
   return (
-    <div className="space-y-1.5 rounded-2xl border bg-background/60 p-3">
+    <div className="space-y-1.5 rounded-lg border bg-background/60 p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">En direct</p>
-        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-bold", s.cls)}>{s.label}</span>
+        <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold", s.cls)}>{s.label}</span>
       </div>
       <p className="text-[13px] font-medium">{worker.message}</p>
       {worker.lastRun && <p className="text-[11px] text-muted-foreground">Dernier passage à {timeOf(worker.lastRun)}</p>}
@@ -859,13 +648,13 @@ function timeOf(iso: string) {
 
 function ActivityFeed({ log }: { log: AutopilotSnapshot["log"] }) {
   return (
-    <section className="flex max-h-[560px] flex-col overflow-hidden rounded-3xl border bg-card shadow-soft">
+    <section className="flex max-h-[560px] flex-col overflow-hidden rounded-lg border bg-card">
       <div className="flex items-center gap-3 border-b px-5 py-4">
-        <span className="grid size-9 place-items-center rounded-xl bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300">
+        <span className="grid size-9 place-items-center rounded-md border bg-background text-muted-foreground">
           <Activity className="size-4" />
         </span>
         <div>
-          <h2 className="text-[15px] font-bold">Activité en direct</h2>
+          <h2 className="text-[15px] font-semibold">Activité en direct</h2>
           <p className="text-xs text-muted-foreground">Ce que tes agents ont fait aujourd&apos;hui</p>
         </div>
       </div>
@@ -874,13 +663,13 @@ function ActivityFeed({ log }: { log: AutopilotSnapshot["log"] }) {
         {log.map((e) => {
           const a = agentProfile(e.agent);
           return (
-            <li key={e.id} className="animate-fade-up flex gap-3 rounded-xl px-2 py-2 hover:bg-muted/50">
+            <li key={e.id} className=" flex gap-3 rounded-lg px-2 py-2 hover:bg-muted/50">
               <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", a.color.soft)}>
                 <a.icon className={cn("size-4", a.color.text)} />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="text-[12px]">
-                  <span className="font-bold">{a.name}</span> <span className="text-muted-foreground">· {timeOf(e.at)}</span>
+                  <span className="font-semibold">{a.name}</span> <span className="text-muted-foreground">· {timeOf(e.at)}</span>
                 </p>
                 <p className={cn("text-[13px]", e.tone === "error" && "text-red-600 dark:text-red-400")}>{e.text}</p>
               </div>

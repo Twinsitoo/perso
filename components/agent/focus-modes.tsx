@@ -43,18 +43,18 @@ function Overlay({
     <div className="fixed inset-0 z-50 flex flex-col bg-background/95 backdrop-blur-md" role="dialog" aria-modal="true" aria-label={title}>
       <div className="flex items-center justify-between gap-4 border-b bg-card/80 px-4 py-3 sm:px-8">
         <div className="flex items-center gap-3">
-          <span className={cn("grid size-9 place-items-center rounded-xl text-white", tone)}>
+          <span className={cn("grid size-9 place-items-center rounded-lg text-white", tone)}>
             {title.startsWith("Mode appel") ? <Phone className="size-4" /> : <Send className="size-4" />}
           </span>
           <div>
-            <p className="text-[15px] font-bold">{title}</p>
+            <p className="text-[15px] font-semibold">{title}</p>
             <p className="text-xs text-muted-foreground tabular-nums">
               {Math.min(progress.index + 1, progress.total)} / {progress.total}
             </p>
           </div>
         </div>
         <div className="hidden h-2 flex-1 overflow-hidden rounded-full bg-muted sm:block sm:max-w-md">
-          <div className="h-full rounded-full bg-brand transition-all duration-500" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-full bg-primary transition-all duration-500" style={{ width: `${pct}%` }} />
         </div>
         <Button variant="ghost" onClick={onClose}>
           <X />
@@ -69,11 +69,11 @@ function Overlay({
 
 function Done({ title, lines, onClose, cta }: { title: string; lines: string[]; onClose: () => void; cta?: { href: string; label: string } }) {
   return (
-    <div className="animate-fade-up mx-auto grid max-w-md place-items-center gap-4 py-16 text-center">
-      <span className="grid size-16 place-items-center rounded-3xl bg-brand text-white shadow-lift">
+    <div className=" mx-auto grid max-w-md place-items-center gap-4 py-16 text-center">
+      <span className="grid size-16 place-items-center rounded-lg bg-primary text-primary-foreground">
         <PartyPopper className="size-8" />
       </span>
-      <p className="text-2xl font-extrabold">{title}</p>
+      <p className="text-2xl font-semibold">{title}</p>
       <ul className="space-y-1 text-[14px] text-muted-foreground">
         {lines.map((l) => (
           <li key={l}>{l}</li>
@@ -81,7 +81,7 @@ function Done({ title, lines, onClose, cta }: { title: string; lines: string[]; 
       </ul>
       <div className="flex gap-2">
         {cta && (
-          <Link href={cta.href} onClick={onClose} className="inline-flex h-10 items-center gap-2 rounded-xl border bg-card px-4 text-sm font-semibold hover:bg-accent">
+          <Link href={cta.href} onClick={onClose} className="inline-flex h-10 items-center gap-2 rounded-lg border bg-card px-4 text-sm font-semibold hover:bg-accent">
             {cta.label}
             <ArrowRight className="size-4" />
           </Link>
@@ -109,11 +109,11 @@ const isTyping = (e: KeyboardEvent) => {
 /* ---------- Mode appel : un prospect à la fois, on enchaîne ---------- */
 
 const OUTCOME_STYLE: Record<CallOutcome, string> = {
-  no_answer: "bg-muted text-foreground hover:bg-muted/70",
-  talked: "bg-sky-500 text-white hover:bg-sky-600",
-  callback: "bg-amber-400 text-amber-950 hover:bg-amber-500",
-  meeting: "bg-emerald-500 text-white hover:bg-emerald-600",
-  not_interested: "bg-red-100 text-red-700 hover:bg-red-200 dark:bg-red-500/20 dark:text-red-200",
+  no_answer: "border bg-card text-foreground hover:bg-muted",
+  talked: "border bg-card text-foreground hover:bg-muted",
+  callback: "border bg-card text-foreground hover:border-amber-500/50",
+  meeting: "border border-emerald-500/50 bg-emerald-500/10 text-foreground hover:bg-emerald-500/20",
+  not_interested: "border bg-card text-foreground hover:border-red-500/50",
 };
 
 function pick(p: Prospect, prefix: string) {
@@ -197,7 +197,7 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
   const total = Object.values(tally).reduce((s, n) => s + (n ?? 0), 0);
 
   return (
-    <Overlay title="Mode appel" progress={{ index, total: ids.length }} onClose={onClose} tone="bg-gradient-to-br from-amber-400 to-orange-500">
+    <Overlay title="Mode appel" progress={{ index, total: ids.length }} onClose={onClose} tone="bg-primary">
       {finished ? (
         <Done
           title={total ? "Session d'appels terminée !" : "Plus personne à appeler"}
@@ -210,12 +210,12 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
           cta={{ href: "/emails", label: "Valider les emails" }}
         />
       ) : p ? (
-        <div key={p.id} className="animate-fade-up mx-auto grid max-w-4xl gap-6 lg:grid-cols-[1.1fr_1fr]">
+        <div key={p.id} className=" mx-auto grid max-w-4xl gap-6 lg:grid-cols-[1.1fr_1fr]">
           <div className="space-y-5">
             <div className="flex items-start gap-4">
-              <InitialsAvatar name={p.company} className="size-16 rounded-3xl text-lg" />
+              <InitialsAvatar name={p.company} className="size-16 rounded-lg text-lg" />
               <div className="min-w-0">
-                <p className="text-2xl font-extrabold tracking-tight">{p.contact_name ?? p.company}</p>
+                <p className="text-2xl font-semibold tracking-tight">{p.contact_name ?? p.company}</p>
                 <p className="text-sm text-muted-foreground">{[p.contact_name ? p.company : null, p.job_title, p.city].filter(Boolean).join(" · ")}</p>
                 <span className="mt-2 inline-block rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold">{reasonOf(p)}</span>
               </div>
@@ -223,9 +223,9 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
 
             <a
               href={`tel:${p.phone!.replace(/[^\d+]/g, "")}`}
-              className="flex items-center justify-between gap-3 rounded-3xl bg-gradient-to-r from-amber-400 to-orange-500 px-6 py-5 text-white shadow-lift transition-transform hover:-translate-y-0.5"
+              className="flex items-center justify-between gap-3 rounded-lg bg-primary px-6 py-5 text-primary-foreground hover:bg-primary/90 transition-transform"
             >
-              <span className="text-3xl font-extrabold tracking-wide tabular-nums">{p.phone}</span>
+              <span className="text-3xl font-semibold tracking-wide tabular-nums">{p.phone}</span>
               <span className="grid size-12 place-items-center rounded-full bg-white/25">
                 <Phone className="size-6" />
               </span>
@@ -243,55 +243,55 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
                 {copied ? "Copié" : "Copier le numéro"}
               </Button>
               {p.website && (
-                <a href={p.website} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-xl border bg-card px-3 text-xs font-semibold hover:bg-accent">
+                <a href={p.website} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-semibold hover:bg-accent">
                   <Globe className="size-3.5" />
                   Site
                 </a>
               )}
               {p.linkedin_url && (
-                <a href={p.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-xl border bg-card px-3 text-xs font-semibold hover:bg-accent">
+                <a href={p.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-semibold hover:bg-accent">
                   <LinkedinIcon className="size-3.5" />
                   LinkedIn
                 </a>
               )}
-              <Link href={`/prospects/${p.id}`} className="inline-flex h-8 items-center rounded-xl border bg-card px-3 text-xs font-semibold hover:bg-accent">
+              <Link href={`/prospects/${p.id}`} className="inline-flex h-8 items-center rounded-lg border bg-card px-3 text-xs font-semibold hover:bg-accent">
                 Fiche complète
               </Link>
             </div>
 
             {hook && (
-              <div className="rounded-2xl bg-violet-50 px-4 py-3 dark:bg-violet-500/10">
-                <p className="mb-1 text-[11px] font-bold tracking-wide text-violet-700 uppercase dark:text-violet-300">Ton accroche</p>
+              <div className="rounded-lg bg-primary/5 px-4 py-3">
+                <p className="mb-1 text-[11px] font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">Ton accroche</p>
                 <p className="text-[15px] leading-relaxed">{hook}</p>
               </div>
             )}
             {idea && (
-              <div className="rounded-2xl bg-amber-50 px-4 py-3 dark:bg-amber-500/10">
-                <p className="mb-1 text-[11px] font-bold tracking-wide text-amber-700 uppercase dark:text-amber-300">Automatisation à proposer</p>
+              <div className="rounded-lg bg-amber-50 px-4 py-3 dark:bg-amber-500/10">
+                <p className="mb-1 text-[11px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300">Automatisation à proposer</p>
                 <p className="text-[14px]">{idea}</p>
               </div>
             )}
           </div>
 
           <div className="space-y-3">
-            <p className="text-[11px] font-bold tracking-wider text-muted-foreground uppercase">Résultat de l&apos;appel</p>
+            <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Résultat de l&apos;appel</p>
             {CALL_OUTCOMES.map((o, i) => (
               <button
                 key={o.key}
                 type="button"
                 onClick={() => choose(o.key)}
                 className={cn(
-                  "flex w-full items-center justify-between rounded-2xl px-5 py-4 text-left text-[15px] font-bold transition-all hover:-translate-y-0.5",
+                  "flex w-full items-center justify-between rounded-lg px-5 py-4 text-left text-[15px] font-semibold transition-all",
                   OUTCOME_STYLE[o.key],
                   pending === o.key && "ring-4 ring-primary/40",
                 )}
               >
                 {o.label}
-                <kbd className="rounded-lg bg-black/10 px-2 py-0.5 text-xs font-bold">{i + 1}</kbd>
+                <kbd className="rounded-lg bg-black/10 px-2 py-0.5 text-xs font-semibold">{i + 1}</kbd>
               </button>
             ))}
             {pending && (
-              <div className="animate-fade-up space-y-2 rounded-2xl border bg-card p-4">
+              <div className=" space-y-2 rounded-lg border bg-card p-4">
                 <label htmlFor="cm-when" className="text-[13px] font-semibold">
                   {pending === "meeting" ? "Date du rendez-vous" : "Quand rappeler ?"}
                 </label>
@@ -301,7 +301,7 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
                   autoFocus
                   value={when}
                   onChange={(e) => setWhen(e.target.value)}
-                  className="h-10 w-full rounded-xl border bg-background px-3 text-sm"
+                  className="h-10 w-full rounded-lg border bg-background px-3 text-sm"
                 />
                 <Button variant="brand" className="w-full" onClick={confirmDate}>
                   <Check />
@@ -397,7 +397,7 @@ export function EmailExpress({ data, canSend, onClose }: { data: AppData; canSen
   });
 
   return (
-    <Overlay title="Validation express" progress={{ index, total: ids.length }} onClose={onClose} tone="bg-gradient-to-br from-rose-400 to-orange-400">
+    <Overlay title="Validation express" progress={{ index, total: ids.length }} onClose={onClose} tone="bg-primary">
       {finished ? (
         <Done
           title={sent ? "Emails partis !" : "Plus de brouillon à valider"}
@@ -406,22 +406,22 @@ export function EmailExpress({ data, canSend, onClose }: { data: AppData; canSen
           cta={{ href: "/prospects", label: "Passer aux appels" }}
         />
       ) : draft && value ? (
-        <div key={draft.id} className="animate-fade-up mx-auto flex max-w-3xl flex-col gap-4">
+        <div key={draft.id} className=" mx-auto flex max-w-3xl flex-col gap-4">
           <div className="flex items-center gap-3">
-            <InitialsAvatar name={company} className="size-12 rounded-2xl text-sm" />
+            <InitialsAvatar name={company} className="size-12 rounded-lg text-sm" />
             <div className="min-w-0">
-              <p className="text-xl font-extrabold">{company}</p>
+              <p className="text-xl font-semibold">{company}</p>
               <p className="truncate text-xs text-muted-foreground">Brouillon de Plume</p>
             </div>
           </div>
-          <div className="overflow-hidden rounded-2xl border bg-card shadow-lift">
+          <div className="overflow-hidden rounded-lg border bg-card">
             <label className="flex items-center gap-3 border-b px-5 py-2.5">
               <span className="w-12 text-xs font-semibold text-muted-foreground">À</span>
               <input className="min-w-0 flex-1 bg-transparent text-[13px] font-medium outline-none" value={value.to} onChange={(e) => set({ to: e.target.value })} />
             </label>
             <label className="flex items-center gap-3 border-b px-5 py-2.5">
               <span className="w-12 text-xs font-semibold text-muted-foreground">Objet</span>
-              <input className="min-w-0 flex-1 bg-transparent text-[15px] font-bold outline-none" value={value.subject} onChange={(e) => set({ subject: e.target.value })} />
+              <input className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold outline-none" value={value.subject} onChange={(e) => set({ subject: e.target.value })} />
             </label>
             <textarea
               aria-label="Message"
@@ -457,7 +457,7 @@ export function EmailExpress({ data, canSend, onClose }: { data: AppData; canSen
             </div>
           </div>
           {!canSend && (
-            <p className="rounded-xl bg-amber-50 px-4 py-2 text-[13px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
+            <p className="rounded-lg bg-amber-50 px-4 py-2 text-[13px] text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">
               Gmail n&apos;est pas configuré : copie l&apos;email puis passe au suivant.
             </p>
           )}

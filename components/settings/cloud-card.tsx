@@ -91,14 +91,14 @@ function Row({
   detail: string;
 }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border bg-background/60 p-3">
+    <div className="flex items-start gap-3 rounded-lg border bg-background/60 p-3">
       <span
         className={cn(
           "grid size-8 shrink-0 place-items-center rounded-lg",
           warn
-            ? "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-200"
+            ? "bg-amber-500/10 text-amber-600 dark:text-amber-400"
             : ok
-              ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+              ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
               : "bg-muted text-muted-foreground",
         )}
       >

@@ -187,7 +187,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
           onClick={() => setStage("")}
           className={cn(
             "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all",
-            !stage ? "bg-foreground text-background shadow-soft" : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground",
+            !stage ? "bg-foreground text-background" : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground",
           )}
         >
           Tous
@@ -206,7 +206,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
               onClick={() => setStage(on ? "" : s.key)}
               className={cn(
                 "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-all",
-                on ? cn(c.badge, "ring-2 ring-current/30 shadow-soft") : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground",
+                on ? cn(c.badge, "ring-2 ring-current/30") : "bg-card text-muted-foreground ring-1 ring-border hover:text-foreground",
               )}
             >
               <span className={cn("size-2 rounded-full", c.dot)} />
@@ -263,7 +263,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
         </p>
       </div>
 
-      <div className="overflow-hidden rounded-2xl border bg-card shadow-soft">
+      <div className="overflow-hidden rounded-lg border bg-card">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1100px] text-sm">
             <thead className="border-b bg-accent/50 text-[11px] tracking-wide text-muted-foreground uppercase">
@@ -303,16 +303,16 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                        <ContactIcon href={p.phone ? `tel:${p.phone.replace(/\s/g, "")}` : null} label={p.phone} tone="bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+                        <ContactIcon href={p.phone ? `tel:${p.phone.replace(/\s/g, "")}` : null} label={p.phone} tone="bg-amber-500/10 text-amber-600 dark:text-amber-400">
                           <Phone className="size-3.5" />
                         </ContactIcon>
-                        <ContactIcon href={p.email ? `mailto:${p.email}` : null} label={p.email} tone="bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300">
+                        <ContactIcon href={p.email ? `mailto:${p.email}` : null} label={p.email} tone="bg-primary/10 text-primary">
                           <Mail className="size-3.5" />
                         </ContactIcon>
-                        <ContactIcon href={p.linkedin_url} label="LinkedIn" tone="bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300" external>
+                        <ContactIcon href={p.linkedin_url} label="LinkedIn" tone="bg-primary/10 text-primary" external>
                           <LinkedinIcon className="size-3.5" />
                         </ContactIcon>
-                        <ContactIcon href={p.website} label={p.website} tone="bg-violet-100 text-violet-700 dark:bg-violet-500/20 dark:text-violet-300" external>
+                        <ContactIcon href={p.website} label={p.website} tone="bg-primary/10 text-primary" external>
                           <Globe className="size-3.5" />
                         </ContactIcon>
                       </div>
@@ -321,7 +321,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
                     <td className="px-3 py-3">
                       <StageBadge stage={p.stage} stages={settings.stages} />
                     </td>
-                    <td className="px-3 py-3 text-right font-bold tabular-nums">{formatEUR(p.estimated_amount)}</td>
+                    <td className="px-3 py-3 text-right font-semibold tabular-nums">{formatEUR(p.estimated_amount)}</td>
                     <td className="px-3 py-3">
                       <PriorityBadge priority={p.priority} />
                     </td>
@@ -333,7 +333,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
                             overdue
                               ? "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300"
                               : dueToday
-                                ? "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300"
+                                ? "bg-primary/10 text-primary"
                                 : "text-muted-foreground",
                           )}
                         >
@@ -398,7 +398,7 @@ function ContactIcon({
       title={label ?? undefined}
       target={external ? "_blank" : undefined}
       rel={external ? "noopener noreferrer" : undefined}
-      className={cn("grid size-7 place-items-center rounded-lg transition-transform hover:scale-110", tone)}
+      className={cn("grid size-7 place-items-center rounded-lg transition-transform", tone)}
     >
       {children}
     </a>

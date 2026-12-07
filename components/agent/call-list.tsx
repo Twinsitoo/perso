@@ -26,37 +26,36 @@ import { cn } from "@/lib/utils";
 import type { Prospect } from "@/types/database";
 
 const OUTCOME_TONE: Record<CallOutcome, string> = {
-  no_answer: "bg-muted text-muted-foreground hover:bg-muted/80",
-  talked: "bg-sky-100 text-sky-700 hover:bg-sky-200 dark:bg-sky-500/20 dark:text-sky-300",
-  callback: "bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-200",
-  meeting: "bg-emerald-500 text-white hover:bg-emerald-600",
-  not_interested: "bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-500/15 dark:text-red-300",
+  no_answer: "border text-muted-foreground hover:bg-muted hover:text-foreground",
+  talked: "border text-muted-foreground hover:bg-muted hover:text-foreground",
+  callback: "border text-muted-foreground hover:border-amber-500/40 hover:text-amber-500",
+  meeting: "border border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10",
+  not_interested: "border text-muted-foreground hover:border-red-500/40 hover:text-red-500",
 };
 
 function hookOf(p: Prospect) {
   return p.needs?.split("\n").find((l) => l.startsWith("Accroche : "))?.slice(11) ?? null;
 }
 
-/** Étiquette de secteur : un emoji et une couleur pour repérer le type de client d'un coup d'œil. */
-const SECTOR_TAG: Record<string, { emoji: string; short: string; tone: string }> = {
-  btp: { emoji: "🏗️", short: "BTP", tone: "bg-orange-100 text-orange-800 dark:bg-orange-500/20 dark:text-orange-200" },
-  restaurant: { emoji: "🍽️", short: "Restaurant", tone: "bg-rose-100 text-rose-800 dark:bg-rose-500/20 dark:text-rose-200" },
-  dentaire: { emoji: "🦷", short: "Dentaire", tone: "bg-sky-100 text-sky-800 dark:bg-sky-500/20 dark:text-sky-200" },
-  sante: { emoji: "🩺", short: "Santé", tone: "bg-cyan-100 text-cyan-800 dark:bg-cyan-500/20 dark:text-cyan-200" },
-  hotel: { emoji: "🏨", short: "Hôtel", tone: "bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-200" },
-  garage: { emoji: "🚗", short: "Garage", tone: "bg-slate-200 text-slate-800 dark:bg-slate-500/25 dark:text-slate-200" },
-  immobilier: { emoji: "🏠", short: "Immobilier", tone: "bg-lime-100 text-lime-800 dark:bg-lime-500/20 dark:text-lime-200" },
-  comptable: { emoji: "📊", short: "Comptable", tone: "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200" },
-  juridique: { emoji: "⚖️", short: "Juridique", tone: "bg-stone-200 text-stone-800 dark:bg-stone-500/25 dark:text-stone-200" },
-  beaute: { emoji: "💇", short: "Beauté", tone: "bg-pink-100 text-pink-800 dark:bg-pink-500/20 dark:text-pink-200" },
-  transport: { emoji: "🚚", short: "Transport", tone: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-200" },
+/** Étiquette de secteur : pour repérer le type de client d'un coup d'œil. */
+const SECTOR_TAG: Record<string, string> = {
+  btp: "BTP",
+  restaurant: "Restaurant",
+  dentaire: "Dentaire",
+  sante: "Santé",
+  hotel: "Hôtel",
+  garage: "Garage",
+  immobilier: "Immobilier",
+  comptable: "Comptable",
+  juridique: "Juridique",
+  beaute: "Beauté",
+  transport: "Transport",
 };
 
 function sectorTag(label: string | null) {
   if (!label) return null;
   const key = SECTORS.find((s) => s.label === label)?.key;
-  const tag = key ? SECTOR_TAG[key] : undefined;
-  return tag ?? { emoji: "🏢", short: label, tone: "bg-violet-100 text-violet-800 dark:bg-violet-500/20 dark:text-violet-200" };
+  return { short: (key && SECTOR_TAG[key]) || label, tone: "border text-muted-foreground" };
 }
 
 /** Horaires du samedi relevés sur Google (« ouvert 09:00–12:00 » / « fermé »), null si inconnus. */
@@ -94,22 +93,22 @@ export function CallList({ data }: { data: AppData }) {
   return (
     <>
     {modal}
-    <section className="animate-fade-up overflow-hidden rounded-3xl border bg-card shadow-soft">
-      <div className="flex items-center gap-3 bg-gradient-to-r from-amber-50 via-orange-50 to-transparent pr-4 dark:from-amber-500/10 dark:via-orange-500/5">
+    <section className=" overflow-hidden rounded-lg border bg-card">
+      <div className="flex items-center gap-3 border-b pr-4">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         className="flex min-w-0 flex-1 items-center justify-between gap-3 px-5 py-4 text-left"
       >
         <span className="flex items-center gap-3">
-          <span className="relative grid size-10 place-items-center rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-lift">
+          <span className="relative grid size-10 place-items-center rounded-md bg-primary text-primary-foreground">
             <Phone className="size-5" />
-            <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-bold ring-2 ring-card tabular-nums">
+            <span className="absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white ring-2 ring-card tabular-nums">
               {queue.length}
             </span>
           </span>
           <span>
-            <span className="block text-[15px] font-bold">À appeler aujourd&apos;hui</span>
+            <span className="block text-[15px] font-semibold">À appeler aujourd&apos;hui</span>
             <span className="block text-xs text-muted-foreground">
               {isSaturday(todayYMD())
                 ? "C'est samedi : seulement ceux ouverts aujourd'hui (horaires Google) et tes rappels du jour."
@@ -136,19 +135,18 @@ export function CallList({ data }: { data: AppData }) {
             return (
               <div
                 key={p.id}
-                className="animate-fade-up lift flex flex-col gap-3 rounded-2xl border bg-background/60 p-4"
+                className="flex flex-col gap-3 rounded-lg border bg-background/60 p-4"
                 style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}
               >
                 {tag && (
-                  <span className={cn("-mb-1 w-fit max-w-full truncate rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide", tag.tone)}>
-                    <span aria-hidden className="mr-1">{tag.emoji}</span>
+                  <span className={cn("-mb-1 w-fit max-w-full truncate rounded px-1.5 py-0.5 text-[10px] font-medium tracking-[0.08em] uppercase", tag.tone)}>
                     {tag.short}
                   </span>
                 )}
                 <div className="flex items-start gap-3">
-                  <InitialsAvatar name={p.company} className="size-11 rounded-2xl text-sm" />
+                  <InitialsAvatar name={p.company} className="size-11 rounded-lg text-sm" />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/prospects/${p.id}`} className="block truncate text-[15px] font-bold hover:text-primary">
+                    <Link href={`/prospects/${p.id}`} className="block truncate text-[15px] font-semibold hover:text-primary">
                       {p.contact_name ?? p.company}
                     </Link>
                     <p className="truncate text-xs text-muted-foreground">
@@ -156,7 +154,7 @@ export function CallList({ data }: { data: AppData }) {
                     </p>
                   </div>
                   {p.priority === "haute" && (
-                    <span className="shrink-0 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-700 dark:bg-red-500/20 dark:text-red-300">
+                    <span className="shrink-0 rounded border border-primary/40 px-1.5 py-0.5 text-[10px] font-medium text-primary">
                       Prioritaire
                     </span>
                   )}
@@ -164,15 +162,15 @@ export function CallList({ data }: { data: AppData }) {
 
                 <a
                   href={`tel:${p.phone!.replace(/[^\d+]/g, "")}`}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-white shadow-[0_8px_20px_-8px_oklch(0.7_0.18_55/80%)] transition-transform hover:-translate-y-0.5"
+                  className="flex items-center justify-between gap-2 rounded-md bg-primary px-3.5 py-2 text-primary-foreground transition-colors hover:bg-primary/90"
                 >
                   <span className="min-w-0">
-                    <span className="block text-lg font-extrabold tracking-wide tabular-nums">{p.phone}</span>
+                    <span className="block font-mono text-[15px] font-medium tracking-wide tabular-nums">{p.phone}</span>
                     {direct === true && standardOf(p) && (
                       <span className="block text-[10px] font-semibold opacity-80">Ligne du gérant · standard : {standardOf(p)}</span>
                     )}
                   </span>
-                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/25">
+                  <span className="grid size-7 shrink-0 place-items-center rounded bg-white/15">
                     <Phone className="size-4" />
                   </span>
                 </a>
@@ -180,7 +178,7 @@ export function CallList({ data }: { data: AppData }) {
                 {p.email ? (
                   <a
                     href={`mailto:${p.email}`}
-                    className="-mt-1 flex items-center gap-1.5 truncate rounded-xl bg-muted/60 px-3 py-1.5 text-xs font-semibold hover:text-primary"
+                    className="-mt-1 flex items-center gap-1.5 truncate rounded-lg bg-muted/60 px-3 py-1.5 text-xs font-semibold hover:text-primary"
                     title={genericEmailOf(p) ? `Accueil : ${genericEmailOf(p)}` : undefined}
                   >
                     <Mail className="size-3.5 shrink-0" />
@@ -188,19 +186,19 @@ export function CallList({ data }: { data: AppData }) {
                     {genericEmailOf(p) && <span className="shrink-0 text-[10px] font-medium text-muted-foreground">· gérant</span>}
                   </a>
                 ) : (
-                  <p className="-mt-1 flex items-center gap-1.5 rounded-xl bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+                  <p className="-mt-1 flex items-center gap-1.5 rounded-lg bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
                     <Mail className="size-3.5 shrink-0" />
                     Pas d&apos;email trouvé
                   </p>
                 )}
 
                 {direct === true && (
-                  <p className="-mt-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
+                  <p className="-mt-1 rounded-md border border-emerald-500/25 px-3 py-1.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                     ✅ Contact direct du gérant : {directContactOf(p)}
                   </p>
                 )}
                 {direct === false && (
-                  <p className="-mt-1 rounded-xl bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                  <p className="-mt-1 rounded-md border px-3 py-1.5 text-[11px] text-muted-foreground">
                     ⚠️ Pas de contact direct trouvé : ce numéro est le standard, demande {p.contact_name ?? "le gérant"}.
                   </p>
                 )}
@@ -208,14 +206,14 @@ export function CallList({ data }: { data: AppData }) {
                 <div className="flex flex-wrap gap-1.5">
                   <span
                     className={cn(
-                      "w-fit rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                      late ? "bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300" : "bg-muted text-muted-foreground",
+                      "w-fit rounded px-1.5 py-0.5 text-[11px] font-medium",
+                      late ? "border border-red-500/30 text-red-500" : "border text-muted-foreground",
                     )}
                   >
                     {reason}
                   </span>
                   {saturdayOf(p)?.startsWith("ouvert") && (
-                    <span className="w-fit rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200">
+                    <span className="w-fit rounded border border-emerald-500/30 px-1.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
                       Samedi : {saturdayOf(p)}
                     </span>
                   )}
@@ -225,9 +223,9 @@ export function CallList({ data }: { data: AppData }) {
                   <p
                     tabIndex={0}
                     aria-label="Accroche de Scout (fais défiler pour tout lire)"
-                    className="max-h-24 overflow-y-auto overscroll-contain rounded-xl bg-violet-50 px-3 py-2 text-xs leading-relaxed text-violet-900 [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-violet-400 focus-visible:outline-none dark:bg-violet-500/10 dark:text-violet-200"
+                    className="max-h-24 overflow-y-auto overscroll-contain rounded-md bg-muted/60 px-3 py-2 text-xs leading-relaxed text-foreground/80 [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
-                    <span className="font-bold">Accroche de Scout · </span>
+                    <span className="font-semibold">Accroche de Scout · </span>
                     {hook}
                   </p>
                 )}
@@ -237,7 +235,7 @@ export function CallList({ data }: { data: AppData }) {
                     <button
                       key={o.key}
                       type="button"
-                      className={cn("rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-all hover:-translate-y-0.5", OUTCOME_TONE[o.key])}
+                      className={cn("rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors", OUTCOME_TONE[o.key])}
                       onClick={() => {
                         if (o.key === "callback" || o.key === "meeting") {
                           setWhen(`${addBusinessDaysYMD(todayYMD(), o.key === "meeting" ? 2 : 1)}T10:00`);

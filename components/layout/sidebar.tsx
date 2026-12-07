@@ -39,9 +39,9 @@ export const NAV_GROUPS: { title: string; items: Item[] }[] = [
 
 const BADGE_STYLE: Record<keyof NavCounts, { cls: string; title: string }> = {
   overdue: { cls: "bg-red-500 text-white", title: "Relances en retard" },
-  drafts: { cls: "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-200", title: "Brouillons à valider" },
-  calls: { cls: "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-200", title: "Appels à passer" },
-  working: { cls: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-200", title: "Agents au travail" },
+  drafts: { cls: "bg-secondary text-secondary-foreground", title: "Brouillons à valider" },
+  calls: { cls: "bg-primary/15 text-primary", title: "Appels à passer" },
+  working: { cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400", title: "Agents au travail" },
 };
 
 function NavItem({ item, active, count, onNavigate }: { item: Item; active: boolean; count: number; onNavigate?: () => void }) {
@@ -51,25 +51,25 @@ function NavItem({ item, active, count, onNavigate }: { item: Item; active: bool
       href={item.href}
       onClick={onNavigate}
       className={cn(
-        "group relative flex h-9 items-center gap-3 rounded-xl px-3 text-[13px] font-medium transition-all",
+        "group relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] font-medium transition-colors",
         active
-          ? "bg-brand text-white shadow-[0_6px_16px_-6px_oklch(0.74_0.17_52/70%)]"
-          : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+          ? "bg-sidebar-accent text-sidebar-accent-foreground before:absolute before:inset-y-1.5 before:-left-3.5 before:w-0.5 before:rounded-full before:bg-primary"
+          : "text-sidebar-foreground/60 hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
       )}
     >
-      <Icon className={cn("size-[17px] transition-transform group-hover:scale-110", !active && "text-sidebar-foreground/50 group-hover:text-primary")} strokeWidth={2} />
+      <Icon className={cn("size-4", active ? "text-primary" : "text-sidebar-foreground/45 group-hover:text-sidebar-foreground/80")} strokeWidth={1.75} />
       {item.label}
       {item.badge === "working" && count > 0 && (
-        <span className="relative ml-auto flex size-2.5" title="Agents au travail">
-          <span className="absolute inset-0 animate-ping rounded-full bg-emerald-400" />
-          <span className="relative size-2.5 rounded-full bg-emerald-500" />
+        <span className="relative ml-auto flex size-1.5" title="Agents au travail">
+          
+          <span className="relative size-1.5 rounded-full bg-emerald-500" />
         </span>
       )}
       {item.badge && item.badge !== "working" && count > 0 && (
         <span
           className={cn(
-            "ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-[10px] font-bold tabular-nums",
-            active ? "bg-white/25 text-white" : BADGE_STYLE[item.badge].cls,
+            "ml-auto grid h-[18px] min-w-[18px] place-items-center rounded px-1 text-[10px] font-semibold tabular-nums",
+            BADGE_STYLE[item.badge].cls,
           )}
           title={BADGE_STYLE[item.badge].title}
         >
@@ -83,10 +83,10 @@ function NavItem({ item, active, count, onNavigate }: { item: Item; active: bool
 export function NavLinks({ onNavigate, counts }: { onNavigate?: () => void; counts: NavCounts }) {
   const pathname = usePathname();
   return (
-    <nav className="flex flex-col gap-5">
+    <nav className="flex flex-col gap-6">
       {NAV_GROUPS.map((g) => (
         <div key={g.title} className="flex flex-col gap-1">
-          <p className="px-3 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground/80 uppercase">{g.title}</p>
+          <p className="px-2.5 pb-1 text-[10px] font-medium tracking-[0.12em] text-muted-foreground/70 uppercase">{g.title}</p>
           {g.items.map((item) => (
             <NavItem
               key={item.href}
@@ -114,7 +114,7 @@ export function SidebarFooter({ onNavigate }: { onNavigate?: () => void }) {
       <Link
         href={cloud ? "/parametres#cloud" : "/parametres#sauvegarde"}
         onClick={onNavigate}
-        className={cn("flex items-center gap-1.5 truncate px-3 text-[11px] text-muted-foreground hover:text-foreground", trouble && "text-amber-600 dark:text-amber-300")}
+        className={cn("flex items-center gap-1.5 truncate px-2.5 text-[11px] text-muted-foreground hover:text-foreground", trouble && "text-amber-500")}
         title={cloud ? "Données dans ta base Supabase, partagées entre tes appareils et les agents." : "Données enregistrées dans ce navigateur. Sauvegarde dans Paramètres."}
       >
         {cloud ? (
@@ -132,7 +132,7 @@ export function SidebarFooter({ onNavigate }: { onNavigate?: () => void }) {
 
 export function Sidebar({ counts }: { counts: NavCounts }) {
   return (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col gap-7 border-r border-sidebar-border bg-sidebar px-3.5 py-5 text-sidebar-foreground md:flex">
+    <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col gap-8 border-r border-sidebar-border bg-sidebar px-3.5 py-5 text-sidebar-foreground md:flex">
       <Logo className="px-1.5" />
       <NavLinks counts={counts} />
       <div className="mt-auto">

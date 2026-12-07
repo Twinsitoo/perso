@@ -39,25 +39,11 @@ function motto(pct: number | null, overdue: number) {
   return "Nouveau mois, page blanche. Les agents sont prêts, à toi de jouer.";
 }
 
-function GoalRing({ pct }: { pct: number }) {
-  const r = 44;
-  const c = 2 * Math.PI * r;
+function GoalBar({ pct }: { pct: number }) {
   return (
-    <svg viewBox="0 0 110 110" className="size-28 -rotate-90 sm:size-32" aria-hidden>
-      <circle cx="55" cy="55" r={r} fill="none" stroke="white" strokeOpacity={0.25} strokeWidth={10} />
-      <circle
-        cx="55"
-        cy="55"
-        r={r}
-        fill="none"
-        stroke="white"
-        strokeWidth={10}
-        strokeLinecap="round"
-        strokeDasharray={c}
-        strokeDashoffset={c * (1 - Math.min(100, pct) / 100)}
-        style={{ transition: "stroke-dashoffset 1.2s cubic-bezier(.2,.7,.2,1)" }}
-      />
-    </svg>
+    <div className="h-1 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+      <div className="h-full rounded-full bg-primary transition-[width] duration-700" style={{ width: `${Math.min(100, pct)}%` }} />
+    </div>
   );
 }
 
@@ -75,83 +61,56 @@ export function HeroCard({
   drafts: number;
 }) {
   const pct = goal > 0 ? Math.round((stats.revenueThisMonth / goal) * 100) : null;
-  const chips = [
-    { href: "/prospects?appel=1", icon: Phone, label: `${calls} appel${calls > 1 ? "s" : ""} à passer`, show: true },
-    { href: "/emails?express=1", icon: Mail, label: `${drafts} email${drafts > 1 ? "s" : ""} à valider`, show: true },
-    { href: "/agenda", icon: TriangleAlert, label: `${stats.overdueCount} relance${stats.overdueCount > 1 ? "s" : ""} en retard`, show: stats.overdueCount > 0, alert: true },
-    { href: "/agenda", icon: CalendarClock, label: `${stats.callsThisWeek} call${stats.callsThisWeek > 1 ? "s" : ""} cette semaine`, show: true },
-  ].filter((c) => c.show);
+  const items = [
+    { href: "/prospects?appel=1", icon: Phone, value: calls, label: `appel${calls > 1 ? "s" : ""} à passer` },
+    { href: "/emails?express=1", icon: Mail, value: drafts, label: `email${drafts > 1 ? "s" : ""} à valider` },
+    { href: "/agenda", icon: CalendarClock, value: stats.callsThisWeek, label: `call${stats.callsThisWeek > 1 ? "s" : ""} cette semaine` },
+    { href: "/agenda", icon: TriangleAlert, value: stats.overdueCount, label: `relance${stats.overdueCount > 1 ? "s" : ""} en retard`, alert: stats.overdueCount > 0 },
+  ];
 
   return (
-    <section className="animate-fade-up relative overflow-hidden rounded-3xl bg-brand p-6 text-white shadow-[0_24px_60px_-24px_oklch(0.7_0.17_50/70%)] sm:p-8">
-      <div aria-hidden className="absolute -top-24 -right-16 size-72 rounded-full bg-white/10 blur-2xl" />
-      <div aria-hidden className="absolute -bottom-32 left-1/3 size-80 rounded-full bg-amber-200/20 blur-3xl" />
-      <svg aria-hidden className="absolute right-0 bottom-0 h-full opacity-[0.12]" viewBox="0 0 200 200">
-        <circle cx="200" cy="200" r="80" fill="none" stroke="white" strokeWidth="2" />
-        <circle cx="200" cy="200" r="120" fill="none" stroke="white" strokeWidth="2" />
-        <circle cx="200" cy="200" r="160" fill="none" stroke="white" strokeWidth="2" />
-      </svg>
-
-      <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-        <div className="max-w-2xl">
-          <p className="text-sm font-medium text-white/80 first-letter:uppercase">{formatDate(stats.today)}</p>
-          <h1 className="mt-1 text-3xl font-extrabold tracking-tight sm:text-4xl">
-            {greeting()} {name} 👋
+    <section className="rounded-lg border bg-card">
+      <div className="flex flex-col gap-5 p-6 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <p className="text-[11px] font-medium tracking-[0.12em] text-muted-foreground uppercase">{formatDate(stats.today)}</p>
+          <h1 className="mt-1.5 text-[26px] font-semibold tracking-tight">
+            {greeting()}, {name}
           </h1>
-          <p className="mt-2 text-[15px] text-white/90">{motto(pct, stats.overdueCount)}</p>
-
-          <div className="mt-5 flex flex-wrap gap-2">
-            {chips.map((c) => (
-              <Link
-                key={c.label}
-                href={c.href}
-                className={cn(
-                  "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold backdrop-blur transition-all hover:-translate-y-0.5",
-                  c.alert ? "bg-red-500/90 text-white shadow-sm hover:bg-red-500" : "bg-white/20 hover:bg-white/30",
-                )}
-              >
-                <c.icon className="size-3.5" />
-                {c.label}
-              </Link>
-            ))}
-          </div>
-
-          <div className="mt-6 flex flex-wrap gap-2">
-            <Link
-              href="/agents"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-4 text-sm font-bold text-orange-600 shadow-lg shadow-orange-900/20 transition-transform hover:-translate-y-0.5"
-            >
-              <Zap className="size-4" />
-              Lancer ma journée
-            </Link>
-            <Link
-              href="/prospects/nouveau"
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-white/15 px-4 text-sm font-semibold ring-1 ring-white/40 transition-colors hover:bg-white/25"
-            >
-              <Plus className="size-4" />
-              Nouveau prospect
-            </Link>
-          </div>
+          <p className="mt-1 text-[13px] text-muted-foreground">{motto(pct, stats.overdueCount)}</p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/agents" className={cn(buttonVariants({ variant: "default" }), "gap-2")}>
+            <Zap className="size-4" />
+            Lancer ma journée
+          </Link>
+          <Link href="/prospects/nouveau" className={cn(buttonVariants({ variant: "outline" }), "gap-2")}>
+            <Plus className="size-4" />
+            Nouveau prospect
+          </Link>
+        </div>
+      </div>
 
-        <div className="flex items-center gap-5 self-start rounded-2xl bg-white/15 p-4 ring-1 ring-white/25 backdrop-blur lg:self-auto">
-          <div className="relative grid place-items-center">
-            <GoalRing pct={pct ?? 0} />
-            <div className="absolute text-center">
-              <p className="text-2xl leading-none font-extrabold tabular-nums">{pct === null ? "—" : `${pct}%`}</p>
-              <p className="mt-1 text-[10px] font-semibold tracking-wider text-white/80 uppercase">objectif</p>
-            </div>
+      <div className="grid grid-cols-2 border-t lg:grid-cols-5">
+        {items.map((c, i) => (
+          <Link
+            key={c.label}
+            href={c.href}
+            className={cn("group flex flex-col gap-1 px-6 py-4 transition-colors hover:bg-accent/40", i > 0 && "border-l", i === 2 && "max-lg:border-l-0 max-lg:border-t", i === 3 && "max-lg:border-t")}
+          >
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground">
+              <c.icon className={cn("size-3.5", c.alert && "text-red-500")} strokeWidth={1.75} />
+              {c.label}
+            </span>
+            <span className={cn("text-2xl font-semibold tabular-nums", c.alert && "text-red-500")}>{c.value}</span>
+          </Link>
+        ))}
+        <div className="col-span-2 flex flex-col justify-center gap-2 border-t px-6 py-4 lg:col-span-1 lg:border-t-0 lg:border-l">
+          <div className="flex items-baseline justify-between gap-2">
+            <span className="text-[11px] font-medium text-muted-foreground">CA du mois</span>
+            <span className="text-[11px] text-muted-foreground tabular-nums">{pct === null ? "objectif à définir" : `${pct} % de ${formatEUR(goal)}`}</span>
           </div>
-          <div className="space-y-2 pr-2">
-            <div>
-              <p className="text-[11px] font-semibold tracking-wider text-white/75 uppercase">CA du mois</p>
-              <p className="text-xl font-extrabold tabular-nums">{formatEUR(stats.revenueThisMonth)}</p>
-            </div>
-            <div>
-              <p className="text-[11px] font-semibold tracking-wider text-white/75 uppercase">Objectif</p>
-              <p className="text-sm font-semibold tabular-nums">{goal > 0 ? formatEUR(goal) : "À définir"}</p>
-            </div>
-          </div>
+          <span className="text-2xl font-semibold tabular-nums">{formatEUR(stats.revenueThisMonth)}</span>
+          <GoalBar pct={pct ?? 0} />
         </div>
       </div>
     </section>
@@ -163,10 +122,10 @@ export function HeroCard({
 // ---------------------------------------------------------------------------
 
 const TONES = {
-  orange: { tile: "bg-orange-100 text-orange-600 dark:bg-orange-500/20 dark:text-orange-300", bar: "bg-orange-500" },
-  violet: { tile: "bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300", bar: "bg-violet-500" },
-  sky: { tile: "bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300", bar: "bg-sky-500" },
-  emerald: { tile: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300", bar: "bg-emerald-500" },
+  orange: { tile: "text-muted-foreground", bar: "bg-primary" },
+  violet: { tile: "text-muted-foreground", bar: "bg-primary" },
+  sky: { tile: "text-muted-foreground", bar: "bg-primary" },
+  emerald: { tile: "text-muted-foreground", bar: "bg-emerald-500" },
 } as const;
 
 export function MetricCard({
@@ -189,18 +148,18 @@ export function MetricCard({
   const t = TONES[tone];
   const pct = goal && goal.target > 0 ? Math.min(100, Math.round((goal.current / goal.target) * 100)) : null;
   return (
-    <div className="animate-fade-up lift flex flex-col rounded-2xl border bg-card p-5 shadow-soft" style={{ animationDelay: `${delay}ms` }}>
+    <div className="flex flex-col rounded-lg border bg-card p-5" data-delay={delay}>
       <div className="flex items-center justify-between">
         <p className="text-xs font-medium text-muted-foreground">{label}</p>
-        <span className={cn("grid size-9 place-items-center rounded-xl", t.tile)}>
-          <Icon className="size-[18px]" />
+        <span className={cn("grid size-6 place-items-center", t.tile)}>
+          <Icon className="size-4" strokeWidth={1.75} />
         </span>
       </div>
-      <p className="mt-2 text-[28px] leading-none font-extrabold tracking-tight tabular-nums">{value}</p>
+      <p className="mt-2 text-[28px] leading-none font-semibold tracking-tight tabular-nums">{value}</p>
       <div className="mt-auto pt-4">
         {goal && pct !== null ? (
           <div className="space-y-1.5">
-            <div className="h-1.5 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Objectif ${label}`}>
+            <div className="h-1 overflow-hidden rounded-full bg-muted" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`Objectif ${label}`}>
               <div className={cn("h-full rounded-full transition-all duration-1000", t.bar)} style={{ width: `${pct}%` }} />
             </div>
             <p className="text-[11px] text-muted-foreground tabular-nums">
@@ -222,9 +181,9 @@ export function MetricCard({
 export function TeamStrip({ values }: { values: Record<string, { value: number | string; label: string }> }) {
   const team = [CHIEF, ...AGENTS];
   return (
-    <section className="animate-fade-up overflow-hidden rounded-2xl border bg-card shadow-soft" style={{ animationDelay: "200ms" }}>
+    <section className="overflow-hidden rounded-lg border bg-card">
       <div className="flex items-center justify-between border-b px-5 py-3">
-        <p className="text-[13px] font-bold">Ton équipe IA</p>
+        <p className="text-[13px] font-semibold">Équipe IA</p>
         <SectionLink href="/agents">Centre de commande</SectionLink>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
@@ -238,14 +197,13 @@ export function TeamStrip({ values }: { values: Record<string, { value: number |
             >
               <span
                 className={cn(
-                  "grid size-10 shrink-0 place-items-center rounded-xl transition-transform group-hover:scale-110",
-                  a.key === "chef" ? "bg-brand text-white" : cn(a.color.soft, a.color.text),
+                  "grid size-8 shrink-0 place-items-center rounded-md border bg-background text-muted-foreground transition-colors group-hover:text-primary",
                 )}
               >
-                <a.icon className="size-5" />
+                <a.icon className="size-4" strokeWidth={1.75} />
               </span>
               <div className="min-w-0">
-                <p className="text-[13px] font-bold">{a.name}</p>
+                <p className="text-[13px] font-semibold">{a.name}</p>
                 <p className="truncate text-[11px] text-muted-foreground">
                   <span className="font-semibold text-foreground tabular-nums">{v?.value}</span> {v?.label}
                 </p>
@@ -284,22 +242,19 @@ export function PipelineCard({ stats }: { stats: DashboardStats }) {
         {open.map((s, i) => {
           const c = stageColor(s.color);
           return (
-            <Link key={s.key} href="/pipeline" className="group grid grid-cols-[130px_1fr_auto] items-center gap-3 sm:grid-cols-[160px_1fr_auto]">
+            <Link key={s.key} href="/pipeline" className="group grid grid-cols-[130px_1fr_auto] items-center gap-4 py-0.5 sm:grid-cols-[160px_1fr_auto]">
               <span className="flex min-w-0 items-center gap-2 text-[13px] font-medium">
                 <span className={cn("size-2 shrink-0 rounded-full", c.dot)} />
                 <span className="truncate">{s.label}</span>
               </span>
-              <span className="h-7 overflow-hidden rounded-lg bg-muted/70">
-                <span
-                  className="flex h-full min-w-7 items-center justify-end rounded-lg px-2 text-[11px] font-bold text-white transition-all duration-700 group-hover:brightness-110"
-                  style={{
-                    width: `${Math.max(s.count ? 8 : 0, (s.count / max) * 100)}%`,
-                    background: `linear-gradient(90deg, ${c.hex}aa, ${c.hex})`,
-                    transitionDelay: `${i * 60}ms`,
-                  }}
-                >
-                  {s.count > 0 && s.count}
+              <span className="flex items-center gap-2.5">
+                <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className="block h-full rounded-full bg-primary transition-[width] duration-700 group-hover:bg-primary/80"
+                    style={{ width: `${Math.max(s.count ? 4 : 0, (s.count / max) * 100)}%`, transitionDelay: `${i * 60}ms` }}
+                  />
                 </span>
+                <span className="w-5 text-right text-[12px] text-muted-foreground tabular-nums">{s.count}</span>
               </span>
               <span className="w-20 text-right text-[13px] font-semibold tabular-nums">{formatEUR(s.amount)}</span>
             </Link>
@@ -307,17 +262,17 @@ export function PipelineCard({ stats }: { stats: DashboardStats }) {
         })}
         <div className="mt-4 grid grid-cols-2 gap-3 border-t pt-4">
           {won && (
-            <div className="rounded-xl bg-emerald-50 px-3 py-2.5 dark:bg-emerald-500/10">
-              <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">{won.label}</p>
-              <p className="text-lg font-extrabold tabular-nums">
+            <div className="rounded-md border px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground"><span className="size-1.5 rounded-full bg-emerald-500" />{won.label}</p>
+              <p className="text-lg font-semibold tabular-nums">
                 {won.count} <span className="text-xs font-semibold text-muted-foreground">· {formatEUR(won.amount)}</span>
               </p>
             </div>
           )}
           {lost && (
-            <div className="rounded-xl bg-muted/70 px-3 py-2.5">
-              <p className="text-[11px] font-semibold text-muted-foreground">{lost.label}</p>
-              <p className="text-lg font-extrabold tabular-nums">
+            <div className="rounded-md border px-3 py-2.5">
+              <p className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground"><span className="size-1.5 rounded-full bg-muted-foreground/50" />{lost.label}</p>
+              <p className="text-lg font-semibold tabular-nums">
                 {lost.count} <span className="text-xs font-semibold text-muted-foreground">· {formatEUR(lost.amount)}</span>
               </p>
             </div>
@@ -348,7 +303,7 @@ function TimelineItem({
   late?: boolean;
 }) {
   return (
-    <Link href={href} className="group relative flex gap-3 rounded-xl py-2 pr-2 pl-1 transition-colors hover:bg-accent/60">
+    <Link href={href} className="group relative flex gap-3 rounded-lg py-2 pr-2 pl-1 transition-colors hover:bg-accent/60">
       <span className="relative flex w-4 justify-center">
         <span className={cn("mt-1.5 size-2.5 rounded-full ring-4 ring-card", dot)} />
       </span>
@@ -388,7 +343,7 @@ export function TodayCard({ stats }: { stats: DashboardStats }) {
               <TimelineItem
                 key={`f-${p.id}`}
                 href={`/prospects/${p.id}`}
-                dot={late ? "bg-red-500" : "bg-orange-500"}
+                dot={late ? "bg-red-500" : "bg-blue-500"}
                 time={late ? formatDate(p.next_follow_up).split(" ").slice(0, 2).join(" ") : "Auj."}
                 title={`Relancer ${p.company}`}
                 sub={late ? "En retard" : p.contact_name || undefined}
@@ -397,7 +352,7 @@ export function TodayCard({ stats }: { stats: DashboardStats }) {
             );
           })}
           {empty && (
-            <div className="relative rounded-xl bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
+            <div className="relative rounded-lg bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
               Rien d&apos;urgent aujourd&apos;hui. Parfait pour prospecter ✨
             </div>
           )}
@@ -431,7 +386,7 @@ export function RecentCard({ stats }: { stats: DashboardStats }) {
       </CardHeader>
       <div className="px-2">
         {stats.recent.map((p) => (
-          <Link key={p.id} href={`/prospects/${p.id}`} className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] transition-colors hover:bg-accent/60">
+          <Link key={p.id} href={`/prospects/${p.id}`} className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] transition-colors hover:bg-accent/60">
             <InitialsAvatar name={p.company} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{p.company}</p>
@@ -457,7 +412,7 @@ export function EmptyDashboard() {
       text: "Choisis tes secteurs : Scout fouille le registre officiel et te propose les PME les plus prometteuses.",
       href: "/recherche",
       cta: "Lancer Scout",
-      tone: "bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300",
+      tone: "bg-primary/10 text-primary",
       primary: true,
     },
     {
@@ -466,7 +421,7 @@ export function EmptyDashboard() {
       text: "Un fichier CSV / Excel avec tes prospects existants, ou ajoute-les à la main.",
       href: "/prospects",
       cta: "Importer un CSV",
-      tone: "bg-sky-100 text-sky-600 dark:bg-sky-500/20 dark:text-sky-300",
+      tone: "bg-primary/10 text-primary",
     },
     {
       icon: Target,
@@ -474,21 +429,21 @@ export function EmptyDashboard() {
       text: "Signatures et CA visés : Atlas s'en sert pour organiser ta journée.",
       href: "/parametres",
       cta: "Définir les objectifs",
-      tone: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-300",
+      tone: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
     },
   ];
   return (
     <div className="grid gap-4 md:grid-cols-3">
       {steps.map((s, i) => (
-        <div key={s.title} className="animate-fade-up lift flex flex-col gap-4 rounded-2xl border bg-card p-6 shadow-soft" style={{ animationDelay: `${i * 80}ms` }}>
+        <div key={s.title} className=" flex flex-col gap-4 rounded-lg border bg-card p-6" style={{ animationDelay: `${i * 80}ms` }}>
           <div className="flex items-center justify-between">
-            <span className={cn("grid size-11 place-items-center rounded-2xl", s.tone)}>
+            <span className={cn("grid size-11 place-items-center rounded-lg", s.tone)}>
               <s.icon className="size-5" />
             </span>
-            <span className="text-3xl font-extrabold text-muted-foreground/20 tabular-nums">0{i + 1}</span>
+            <span className="text-3xl font-semibold text-muted-foreground/20 tabular-nums">0{i + 1}</span>
           </div>
           <div>
-            <p className="text-[15px] font-bold">{s.title}</p>
+            <p className="text-[15px] font-semibold">{s.title}</p>
             <p className="mt-1 text-[13px] text-muted-foreground">{s.text}</p>
           </div>
           <Link href={s.href} className={cn(buttonVariants({ variant: s.primary ? "brand" : "outline" }), "mt-auto w-fit")}>

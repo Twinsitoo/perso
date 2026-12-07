@@ -1,14 +1,10 @@
 import { cn } from "@/lib/utils";
 
-const GRADIENTS = [
-  "from-orange-400 to-rose-500",
-  "from-amber-300 to-orange-500",
-  "from-violet-400 to-fuchsia-500",
-  "from-sky-400 to-indigo-500",
-  "from-emerald-400 to-teal-500",
-  "from-rose-400 to-pink-500",
-  "from-yellow-300 to-amber-500",
-  "from-cyan-400 to-sky-500",
+const TONES = [
+  "bg-blue-500/12 text-blue-700 dark:text-blue-300",
+  "bg-slate-500/12 text-slate-700 dark:text-slate-200",
+  "bg-blue-400/10 text-blue-800 dark:text-blue-200",
+  "bg-zinc-500/12 text-zinc-700 dark:text-zinc-200",
 ];
 
 function hash(s: string) {
@@ -31,8 +27,8 @@ export function InitialsAvatar({ name, className }: { name: string; className?: 
   return (
     <span
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br text-[12px] font-bold text-white shadow-sm",
-        GRADIENTS[hash(name) % GRADIENTS.length],
+        "grid size-9 shrink-0 place-items-center rounded-md text-[12px] font-semibold ring-1 ring-foreground/5 ring-inset",
+        TONES[hash(name) % TONES.length],
         className,
       )}
       aria-hidden

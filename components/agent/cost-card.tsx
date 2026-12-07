@@ -60,13 +60,13 @@ export function CostCard({ code }: { code: string }) {
   const max = Math.max(...[...byAgent.values()].map((l) => l.usd), 0.0001);
 
   return (
-    <section className="overflow-hidden rounded-3xl border bg-card shadow-soft">
+    <section className="overflow-hidden rounded-lg border bg-card">
       <div className="flex items-center gap-3 border-b px-5 py-4">
-        <span className="grid size-9 place-items-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
+        <span className="grid size-9 place-items-center rounded-md border bg-background text-muted-foreground">
           <Wallet className="size-4" />
         </span>
         <div>
-          <h2 className="text-[15px] font-bold">Coût de l&apos;IA</h2>
+          <h2 className="text-[15px] font-semibold">Coût de l&apos;IA</h2>
           <p className="text-xs text-muted-foreground">Ce que Claude a facturé ce mois-ci</p>
         </div>
       </div>
@@ -118,9 +118,9 @@ export function CostCard({ code }: { code: string }) {
 
 function Stat({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="rounded-2xl bg-muted/50 px-3 py-2.5">
+    <div className="rounded-lg bg-muted/50 px-3 py-2.5">
       <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className={cn("tabular-nums", strong ? "text-xl font-extrabold" : "text-base font-bold")}>{value}</p>
+      <p className={cn("tabular-nums", strong ? "text-xl font-semibold" : "text-base font-semibold")}>{value}</p>
     </div>
   );
 }
