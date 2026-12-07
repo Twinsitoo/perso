@@ -1,3 +1,4 @@
+import type { Prospect } from "@/types/database";
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
 import { agentAddedToday, callQueue, hoursMissing, directMissing, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
@@ -6,6 +7,7 @@ import {
   addCompaniesOp,
   addDraftsOp,
   agendaOp,
+  EMAIL_REQUIRED_SINCE,
   reviveOlderWithoutEmailOp,
   agentSettings,
   applyEnrichmentOp,
@@ -159,6 +161,29 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
 
   switch (agent) {
     case "agenda": {
+      // diagnostic temporaire (des chiffres seulement, aucune donnée de prospect)
+      {
+        const type = new Map(data.settings.stages.map((x) => [x.key, x.type]));
+        const real = data.prospects.filter((p) => !p.is_demo);
+        const count = (f: (p: Prospect) => boolean) => real.filter(f).length;
+        const reasons: Record<string, number> = {};
+        for (const p of real) if (p.lost_reason) reasons[p.lost_reason] = (reasons[p.lost_reason] ?? 0) + 1;
+        console.log(
+          "[diag]",
+          JSON.stringify({
+            total: real.length,
+            demo: data.prospects.length - real.length,
+            open: count((p) => type.get(p.stage) === "open"),
+            openWithPhone: count((p) => type.get(p.stage) === "open" && Boolean(p.phone)),
+            lost: count((p) => type.get(p.stage) === "lost"),
+            lostWithPhone: count((p) => type.get(p.stage) === "lost" && Boolean(p.phone)),
+            oldLostWithPhone: count((p) => type.get(p.stage) === "lost" && Boolean(p.phone) && p.created_at < EMAIL_REQUIRED_SINCE),
+            reasons,
+            callQueue: callQueue(data).length,
+            stages: data.settings.stages.map((x) => `${x.key}:${x.type}`),
+          }),
+        );
+      }
       const { scheduled, cleaned, revivedCount } = await mutate((d) => {
         const revived = reviveOlderWithoutEmailOp(d); // réparation : anciens prospects écartés à tort faute d'email
         const r = agendaOp(revived.data);
