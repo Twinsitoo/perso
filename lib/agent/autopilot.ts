@@ -45,7 +45,8 @@ export type AutopilotSnapshot = {
 /* ---------- Limites (coût et prudence) ---------- */
 
 const TICK_MS = 15_000;
-const LIMITS = { scoutRuns: 4, lynxPerDay: 40, plumePerDay: 40 };
+// Pas de plafond journalier : Scout s'arrête à ton objectif de prospects du jour, Lynx et Plume traitent tout ce qui attend.
+const LIMITS = { scoutRuns: Infinity, lynxPerDay: Infinity, plumePerDay: Infinity };
 const COOLDOWN: Record<AutoAgent, number> = {
   chef: 60 * 60_000,
   agenda: 5 * 60_000,

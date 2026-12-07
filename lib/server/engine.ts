@@ -35,7 +35,8 @@ export const isEngineAgent = (v: unknown): v is EngineAgent => ENGINE_AGENTS.inc
 
 export type EngineStatus = "off" | "paused" | "idle" | "working" | "error" | "blocked";
 
-const LIMITS = { scoutRuns: 4, lynxPerDay: 40, plumePerDay: 40 };
+// Pas de plafond journalier : Scout s'arrête à ton objectif de prospects du jour, Lynx et Plume traitent tout ce qui attend.
+const LIMITS = { scoutRuns: Infinity, lynxPerDay: Infinity, plumePerDay: Infinity };
 const COOLDOWN: Record<EngineAgent, number> = {
   chef: 60 * 60_000,
   agenda: 4 * 60_000,
