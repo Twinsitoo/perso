@@ -59,6 +59,12 @@ export function directMissing(data: AppData): Prospect[] {
   return data.prospects.filter((p) => !p.is_demo && open.has(p.stage) && p.phone && hasDirectContact(p) === null).sort(byPriority);
 }
 
+/** Prospects en cours dont la recherche gratuite n'a pas trouvé de contact direct (dernier recours : FullEnrich). */
+export function directNotFound(data: AppData): Prospect[] {
+  const open = openKeys(data);
+  return data.prospects.filter((p) => !p.is_demo && open.has(p.stage) && p.phone && hasDirectContact(p) === false).sort(byPriority);
+}
+
 export function isSaturday(ymd: string) {
   return new Date(`${ymd}T12:00:00Z`).getUTCDay() === 6;
 }

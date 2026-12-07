@@ -1,6 +1,6 @@
 import type { Prospect } from "@/types/database";
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
-import { agentAddedToday, callQueue, hoursMissing, directMissing, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
+import { agentAddedToday, callQueue, hoursMissing, directMissing, directNotFound, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
 import type { AgentKey, Company } from "@/lib/agent/types";
 import {
@@ -19,6 +19,7 @@ import {
 } from "@/lib/core/data";
 import { todayYMD } from "@/lib/format";
 import { loadData, mutate } from "@/lib/server/data";
+import { canFullEnrich, fullEnrichEnabled, fullEnrichPerDay, readPhoneLookup, startPhoneLookup } from "@/lib/server/fullenrich";
 import { findPhoneOnGoogle, placesEnabled } from "@/lib/server/places";
 import { searchCompanies } from "@/lib/server/sirene";
 import { insert, patch, removeWhere, selectAll, upsert } from "@/lib/server/supabase";
@@ -56,6 +57,8 @@ const LYNX_PARALLEL = 5;
 /** Marque, dans la mémoire de Lynx, les fiches dont il a déjà cherché les horaires. */
 const HOURS_TAG = "h:";
 const DIRECT_TAG = "d:";
+/** Marque les fiches déjà envoyées à FullEnrich (payant : une seule fois par fiche). */
+const FULLENRICH_TAG = "f:";
 
 type Memory = {
   day: string;
@@ -69,6 +72,10 @@ type Memory = {
   pages?: Record<string, number>;
   /** Secteurs qu'Atlas a confiés à Scout. */
   hints?: { sector: string; count: number }[];
+  /** Lynx : recherche FullEnrich en cours (résultat relu au passage suivant). */
+  fe?: { id: string; at: string } | null;
+  /** Lynx : fiches envoyées à FullEnrich aujourd'hui. */
+  feSent?: number;
 };
 
 export type StateRow = {
@@ -87,7 +94,7 @@ export type RunResult = { agent: EngineAgent; ran: boolean; status: EngineStatus
 const LYNX_RULE = 2;
 
 function freshMemory(prev?: Memory | null): Memory {
-  return { day: todayYMD(), runs: 0, sectorIndex: prev?.sectorIndex ?? 0, done: 0, tried: prev?.tried.slice(-500) ?? [], hints: [] };
+  return { day: todayYMD(), runs: 0, sectorIndex: prev?.sectorIndex ?? 0, done: 0, tried: prev?.tried.slice(-500) ?? [], hints: [], fe: prev?.fe ?? null };
 }
 
 function currentMemory(row: StateRow | undefined, agent: EngineAgent): Memory {
@@ -109,6 +116,23 @@ async function writeState(agent: EngineAgent, values: Partial<StateRow>) {
 
 async function log(agent: AgentKey, text: string, tone: "info" | "success" | "error") {
   await insert("agent_log", [{ agent, text, tone }]);
+}
+
+/** Dernier recours payant : fiches sans contact direct après la recherche gratuite, jamais envoyées. */
+function fullEnrichCandidates(data: AppData, m: Memory) {
+  return directNotFound(data).filter((p) => canFullEnrich(p) && !m.tried.includes(FULLENRICH_TAG + p.id));
+}
+
+/** Applique les mobiles trouvés par FullEnrich ; renvoie combien ont été trouvés. */
+async function applyFullEnrich(rows: { id: string; phone: string | null }[]) {
+  const found = rows.filter((r) => r.phone);
+  if (found.length) {
+    await mutate((d) => ({
+      data: found.reduce((acc, r) => applyEnrichmentOp(acc, r.id, { direct: { phone: r.phone, email: null, source: "FullEnrich" } }), d),
+      result: null,
+    }));
+  }
+  return found.length;
 }
 
 /* ---------- Y a-t-il du travail ? ---------- */
@@ -141,6 +165,7 @@ function check(agent: EngineAgent, data: AppData, m: Memory, force = false): Che
       if (missingContacts(data).some((p) => !m.tried.includes(p.id))) return { work: true };
       if (directMissing(data).some((p) => !m.tried.includes(DIRECT_TAG + p.id))) return { work: true };
       if (placesEnabled() && hoursMissing(data).some((p) => !m.tried.includes(HOURS_TAG + p.id))) return { work: true };
+      if (fullEnrichEnabled() && (m.fe || ((m.feSent ?? 0) < fullEnrichPerDay() && fullEnrichCandidates(data, m).length))) return { work: true };
       return { work: false, status: "idle", message: "Toutes les fiches sont à jour" };
     }
     case "emails": {
@@ -358,6 +383,45 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         current = (await loadData()) ?? current;
       }
 
+      // Dernier recours payant : le mobile du gérant via FullEnrich (téléphone seulement, débité si trouvé)
+      let feSent = 0;
+      let feFound = 0;
+      if (fullEnrichEnabled()) {
+        try {
+          if (m.fe) {
+            const rows = await readPhoneLookup(m.fe.id);
+            if (rows) {
+              feFound += await applyFullEnrich(rows);
+              m.fe = null;
+            } else if (Date.now() - Date.parse(m.fe.at) > 86_400_000) m.fe = null; // abandon après 24 h
+            await saveMemory();
+          }
+          const quota = fullEnrichPerDay() - (m.feSent ?? 0);
+          const list = m.fe || quota <= 0 ? [] : fullEnrichCandidates((await loadData()) ?? current, m).slice(0, Math.min(quota, 25));
+          if (list.length) {
+            const id = await startPhoneLookup(list);
+            m.fe = { id, at: new Date().toISOString() };
+            m.tried.push(...list.map((p) => FULLENRICH_TAG + p.id));
+            m.feSent = (m.feSent ?? 0) + list.length;
+            feSent = list.length;
+            await saveMemory();
+            // Le résultat arrive souvent en moins d'une minute : on l'attend si le temps le permet
+            while (m.fe && Date.now() - started < BUDGET_MS - 25_000) {
+              await new Promise((r) => setTimeout(r, 20_000));
+              const rows = await readPhoneLookup(m.fe.id);
+              if (rows) {
+                feFound += await applyFullEnrich(rows);
+                m.fe = null;
+                await saveMemory();
+              }
+            }
+          }
+          current = (await loadData()) ?? current;
+        } catch (e) {
+          console.error("lynx fullenrich", redactKeys(e instanceof Error ? e.message : String(e)));
+        }
+      }
+
       // Puis les horaires du samedi des prospects qui ont déjà un numéro (Google Maps seulement, sans IA)
       let hoursChecked = 0;
       let openSaturday = 0;
@@ -387,9 +451,10 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
       const parts = [
         tried ? `Numéro + email trouvés pour ${found} sur ${tried}${setAside ? ` · ${setAside} écarté${setAside > 1 ? "s" : ""} (sans numéro ou sans email)` : ""}` : "",
         directTried ? `Contact direct du gérant trouvé pour ${directFound} sur ${directTried}` : "",
+        feSent || feFound ? `FullEnrich : ${feFound} mobile${feFound > 1 ? "s" : ""} de gérant trouvé${feFound > 1 ? "s" : ""}${feSent ? ` (${feSent} demandé${feSent > 1 ? "s" : ""})` : ""}` : "",
         hoursChecked ? `Horaires vérifiés pour ${hoursChecked} : ${openSaturday} ouvert${openSaturday > 1 ? "s" : ""} le samedi` : "",
       ].filter(Boolean);
-      return { text: parts.join(" · "), created: found + directFound + openSaturday };
+      return { text: parts.join(" · "), created: found + directFound + feFound + openSaturday };
     }
 
     case "emails": {
