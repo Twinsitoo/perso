@@ -103,14 +103,17 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     return { ok: false, error: "Choisis un secteur ou saisis un mot-clé.", status: 400 };
   }
 
-  const codes = SIZES.filter((s) => sizes.includes(s.key)).flatMap((s) => s.codes);
+  // Scout : petites PME seulement (1 à 49 salariés), là où c'est le patron qui décroche.
+  const allowed = p.established ? SIZES.filter((s) => s.key !== "moyenne") : SIZES;
+  let codes: string[] = allowed.filter((s) => sizes.includes(s.key)).flatMap((s) => s.codes);
+  if (!codes.length) codes = allowed.flatMap((s) => s.codes);
   const params = new URLSearchParams({
     etat_administratif: "A",
     per_page: "25",
     page: String(page),
     minimal: "true",
     include: "siege,dirigeants,finances,matching_etablissements",
-    tranche_effectif_salarie: (codes.length ? codes : SIZES.flatMap((s) => s.codes)).join(","),
+    tranche_effectif_salarie: codes.join(","),
   });
   if (hasCp) params.set("code_postal", postalCode);
   else if (hasDep) params.set("departement", departement);
