@@ -144,7 +144,7 @@ async function analyseChunk(companies: Company[], offer: string): Promise<Analys
 
 Pour chaque entreprise ci-dessous, évalue son potentiel comme client de cette offre :
 - score : de 0 à 100 (taille suffisante pour payer, tâches répétitives probables dans ce métier, volume d'appels / de demandes clients, maturité probable).
-  On cible les PETITES PME indépendantes où le patron décroche lui-même. Score de 30 maximum pour une filiale ou un établissement d'un groupe, une franchise ou une agence d'une grande enseigne, un réseau national, une structure publique ou associative, ou une société dont le nom évoque une holding.
+  On cible les PETITES PME indépendantes (20 salariés maximum) où le patron décroche lui-même. Score de 30 maximum pour une filiale ou un établissement d'un groupe, une franchise ou une agence d'une grande enseigne, un réseau national, une structure publique ou associative, ou une société dont le nom évoque une holding.
 - raison : une phrase courte qui justifie le score.
 - idee : l'automatisation la plus utile pour CE métier, en une phrase concrète.
 - accroche : 2 phrases maximum pour un premier message (email ou LinkedIn) adressé au dirigeant, personnalisées avec le métier et la ville, sans formule de politesse d'ouverture ni signature, et sans « Monsieur » ni « Madame » (tu ne connais pas la civilité du dirigeant).

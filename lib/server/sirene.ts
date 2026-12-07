@@ -103,10 +103,12 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     return { ok: false, error: "Choisis un secteur ou saisis un mot-clé.", status: 400 };
   }
 
-  // Scout : petites PME seulement (1 à 49 salariés), là où c'est le patron qui décroche.
-  const allowed = p.established ? SIZES.filter((s) => s.key !== "moyenne") : SIZES;
-  let codes: string[] = allowed.filter((s) => sizes.includes(s.key)).flatMap((s) => s.codes);
-  if (!codes.length) codes = allowed.flatMap((s) => s.codes);
+  // Scout : petites PME seulement (1 à 19 salariés), là où c'est le patron qui décroche.
+  // Tranches SIRENE : 01 = 1-2, 02 = 3-5, 03 = 6-9, 11 = 10-19 (la suivante, 12, commence à 20).
+  const SMALL = ["01", "02", "03", "11"];
+  let codes: string[] = SIZES.filter((s) => sizes.includes(s.key)).flatMap((s) => s.codes);
+  if (!codes.length) codes = SIZES.flatMap((s) => s.codes);
+  if (p.established) codes = codes.filter((c) => SMALL.includes(c)).length ? codes.filter((c) => SMALL.includes(c)) : SMALL;
   const params = new URLSearchParams({
     etat_administratif: "A",
     per_page: "25",
