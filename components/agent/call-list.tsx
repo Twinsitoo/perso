@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, Phone, Zap } from "lucide-react";
+import { ChevronDown, Mail, Phone, Zap } from "lucide-react";
 import { CallMode } from "./focus-modes";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +19,7 @@ import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { Label } from "@/components/ui/label";
 import { callQueue, isSaturday } from "@/lib/agent/queues";
 import { SECTORS } from "@/lib/agent/sectors";
-import { SATURDAY_PREFIX, directContactOf, hasDirectContact, standardOf } from "@/lib/core/data";
+import { SATURDAY_PREFIX, directContactOf, genericEmailOf, hasDirectContact, standardOf } from "@/lib/core/data";
 import { addBusinessDaysYMD, formatDate, formatTime, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
 import { CALL_OUTCOMES, logCall, type AppData, type CallOutcome } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -176,6 +176,23 @@ export function CallList({ data }: { data: AppData }) {
                     <Phone className="size-4" />
                   </span>
                 </a>
+
+                {p.email ? (
+                  <a
+                    href={`mailto:${p.email}`}
+                    className="-mt-1 flex items-center gap-1.5 truncate rounded-xl bg-muted/60 px-3 py-1.5 text-xs font-semibold hover:text-primary"
+                    title={genericEmailOf(p) ? `Accueil : ${genericEmailOf(p)}` : undefined}
+                  >
+                    <Mail className="size-3.5 shrink-0" />
+                    <span className="truncate">{p.email}</span>
+                    {genericEmailOf(p) && <span className="shrink-0 text-[10px] font-medium text-muted-foreground">· gérant</span>}
+                  </a>
+                ) : (
+                  <p className="-mt-1 flex items-center gap-1.5 rounded-xl bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground">
+                    <Mail className="size-3.5 shrink-0" />
+                    Pas d&apos;email trouvé
+                  </p>
+                )}
 
                 {direct === true && (
                   <p className="-mt-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">

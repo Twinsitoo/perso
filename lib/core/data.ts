@@ -157,6 +157,12 @@ export function openOnSaturday(p: { needs: string | null }): boolean | null {
 export const DIRECT_PREFIX = "Contact direct : ";
 export const STANDARD_PREFIX = "Standard : ";
 export const NO_DIRECT = "aucun trouvé, passer par le standard";
+export const GENERIC_EMAIL_PREFIX = "Email accueil : ";
+
+/** Email de l'accueil quand l'email principal est celui du gérant. */
+export function genericEmailOf(p: { needs: string | null }): string | null {
+  return p.needs?.split("\n").find((l) => l.startsWith(GENERIC_EMAIL_PREFIX))?.slice(GENERIC_EMAIL_PREFIX.length) ?? null;
+}
 
 /** Contact direct du dirigeant trouvé par Lynx. null = cherché, rien trouvé. */
 export type DirectContact = { phone: string | null; email: string | null; source: string | null } | null;
@@ -215,7 +221,12 @@ export function applyEnrichmentOp(
           if (phone) needs = setLine(needs, STANDARD_PREFIX, phone);
           phone = dc.phone;
         }
-        if (dc?.email) email = dc.email;
+        if (dc?.email && dc.email !== email) {
+          // l'email du gérant devient l'email principal, celui de l'accueil reste noté
+          const generic = email ?? e.email ?? null;
+          if (generic && generic !== dc.email) needs = setLine(needs, GENERIC_EMAIL_PREFIX, generic);
+          email = dc.email;
+        }
         const label = found
           ? [dc!.phone ? `ligne ${dc!.phone}` : null, dc!.email ? `email ${dc!.email}` : null, dc!.source ? `(${dc!.source})` : null].filter(Boolean).join(" · ")
           : NO_DIRECT;

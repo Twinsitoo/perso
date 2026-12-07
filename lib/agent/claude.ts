@@ -258,8 +258,9 @@ ${knownPhone ? `Numéro du standard déjà connu : ${knownPhone} (inutile de le 
 Ce que je cherche, par ordre de priorité :
 1. Une ligne directe ou un portable PROFESSIONNEL du dirigeant, différent du standard, publié par lui-même ou par l'entreprise : page « équipe » ou « contact » du site, mentions légales (directeur de la publication), signature sur un document public, profil professionnel public (LinkedIn, annuaire de sa profession, Pages Jaunes au nom du dirigeant pour un artisan ou un praticien).
 2. Son email professionnel nominatif publié (prenom.nom@entreprise.fr, prenom@...).
-3. ${knownPhone ? "Rien d'autre côté téléphone." : "Le numéro du standard / de l'accueil (site officiel, Pages Jaunes, fiche Google, Doctolib pour un cabinet de santé) : sans numéro la fiche ne sert à rien."}
-Et au passage : site officiel, email générique, page LinkedIn de l'entreprise, activité en une phrase.
+3. L'email de contact de l'entreprise (contact@, accueil@, secretariat@…) : je veux un email pour CHAQUE entreprise, cherche-le sur le site (contact, mentions légales, pied de page) et les annuaires professionnels.
+4. ${knownPhone ? "Rien d'autre côté téléphone." : "Le numéro du standard / de l'accueil (site officiel, Pages Jaunes, fiche Google, Doctolib pour un cabinet de santé) : sans numéro la fiche ne sert à rien."}
+Et au passage : site officiel, page LinkedIn de l'entreprise, activité en une phrase.
 
 Règles :
 - Ouvre le site officiel (pages contact, équipe, mentions légales) avec web_fetch : c'est là que les contacts directs apparaissent le plus souvent.
