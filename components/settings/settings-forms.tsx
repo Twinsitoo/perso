@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import {
   ArrowDown,
@@ -37,7 +37,9 @@ import {
   exportBackup,
   loadDemoData,
   resetAll,
+  recoverSyncBackup,
   restoreBackup,
+  syncBackupMissing,
   agentSettings,
   saveAgentSettings,
   saveGoals,
@@ -453,6 +455,9 @@ export function BackupCard({ total }: { total: number }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const cloud = useSync().mode === "cloud";
+  // recalculé quand le nombre de prospects change (après une récupération par exemple)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const lost = useMemo(() => (typeof window === "undefined" ? 0 : syncBackupMissing()), [total]);
 
   return (
     <Card id="sauvegarde" className="scroll-mt-6">
@@ -487,6 +492,12 @@ export function BackupCard({ total }: { total: number }) {
             e.target.value = "";
           }}
         />
+        {lost > 0 && (
+          <Button variant="brand" disabled={pending} onClick={() => run(recoverSyncBackup, "Prospects récupérés")}>
+            <RotateCcw />
+            Récupérer {lost} prospect{lost > 1 ? "s" : ""} (copie de secours)
+          </Button>
+        )}
         <Button variant="ghost" className="hover:text-destructive" onClick={() => setResetOpen(true)}>
           <RotateCcw />
           Tout effacer

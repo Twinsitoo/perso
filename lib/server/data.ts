@@ -84,6 +84,16 @@ export async function loadData(): Promise<AppData | null> {
 
 /** Écrit uniquement ce qui a changé. */
 export async function saveDiff(d: DataDiff) {
+  // Corbeille : avant de supprimer des prospects, on garde une copie complète dans la base
+  if (d.remove.prospects.length) {
+    const gone = new Set(d.remove.prospects);
+    const current = await loadData().catch(() => null);
+    const prospects = current?.prospects.filter((p) => gone.has(p.id) && !p.is_demo) ?? [];
+    if (prospects.length) {
+      const interactions = current!.interactions.filter((i) => gone.has(i.prospect_id));
+      await upsert("app_state", [{ key: `corbeille:${new Date().toISOString()}`, value: { prospects, interactions }, updated_at: new Date().toISOString() }], "key");
+    }
+  }
   // Suppressions d'abord, puis prospects avant leurs historiques et brouillons
   await Promise.all([removeIds("interactions", d.remove.interactions), removeIds("drafts", d.remove.drafts)]);
   await removeIds("prospects", d.remove.prospects);

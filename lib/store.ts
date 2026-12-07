@@ -552,6 +552,53 @@ export async function restoreBackup(file: File): Promise<Result> {
   }
 }
 
+/** Copie de secours gardée par la synchro (prospects de cet appareil absents de la base). */
+const SYNC_BACKUP_KEY = "ronyia:data:avant-synchro";
+
+/** Prospects de la copie de secours qui ne sont plus dans les données actuelles. */
+export function syncBackupMissing(): number {
+  try {
+    const raw = window.localStorage.getItem(SYNC_BACKUP_KEY);
+    const current = getSnapshot();
+    if (!raw || !current) return 0;
+    const backup = JSON.parse(raw) as AppData;
+    const ids = new Set(current.prospects.map((p) => p.id));
+    return (backup.prospects ?? []).filter((p) => !p.is_demo && !ids.has(p.id)).length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Remet les prospects de la copie de secours absents d'ici (avec leur historique). Ne remplace rien. */
+export function recoverSyncBackup(): Result {
+  try {
+    const raw = window.localStorage.getItem(SYNC_BACKUP_KEY);
+    if (!raw) return { ok: false, error: "Aucune copie de secours dans ce navigateur." };
+    const backup = JSON.parse(raw) as AppData;
+    let added = 0;
+    update((d) => {
+      const ids = new Set(d.prospects.map((p) => p.id));
+      const missing = (backup.prospects ?? []).filter((p) => !p.is_demo && !ids.has(p.id));
+      added = missing.length;
+      if (!added) return d;
+      const back = new Set(missing.map((p) => p.id));
+      const has = <T extends { id: string }>(list: T[]) => new Set(list.map((x) => x.id));
+      const inter = has(d.interactions);
+      const drafts = has(d.drafts);
+      return {
+        ...d,
+        prospects: [...d.prospects, ...missing],
+        interactions: [...d.interactions, ...(backup.interactions ?? []).filter((i) => back.has(i.prospect_id) && !inter.has(i.id))],
+        drafts: [...d.drafts, ...(backup.drafts ?? []).filter((x) => back.has(x.prospect_id) && !drafts.has(x.id))],
+      };
+    });
+    if (!added) return { ok: false, error: "Rien à récupérer : tous les prospects de la copie sont déjà là." };
+    return { ok: true, value: undefined, message: `${added} prospect(s) récupéré(s)` };
+  } catch {
+    return { ok: false, error: "Copie de secours illisible." };
+  }
+}
+
 export function resetAll(withDemo: boolean) {
   update(() => freshData(withDemo));
 }
