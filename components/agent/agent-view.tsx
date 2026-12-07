@@ -34,7 +34,7 @@ import { postJSON } from "@/lib/agent/client";
 import { SECTORS, SIZES } from "@/lib/agent/sectors";
 import type { Company, SearchResponse } from "@/lib/agent/types";
 import { formatEUR } from "@/lib/format";
-import { addCompaniesAsProspects, agentSettings, saveAgentSettings } from "@/lib/store";
+import { addCompaniesAsProspects, agentSettings } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import type { Prospect, Settings } from "@/types/database";
 
@@ -68,8 +68,8 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
     saved?.query ?? {
       secteur: agent.sectors[0] ?? SECTORS[0].key,
       q: "",
-      departement: agent.departement,
-      code_postal: agent.postal_code,
+      departement: "",
+      code_postal: "",
       tailles: agent.sizes,
     },
   );
@@ -104,10 +104,6 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
   async function search(page = 1) {
     const dep = query.departement.trim().toUpperCase();
     const cp = query.code_postal.trim();
-    if (!dep && !cp) {
-      toast.error("Indique un département ou un code postal.");
-      return;
-    }
     setSearching(true);
     try {
       const params = new URLSearchParams({
@@ -125,8 +121,6 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
       setResult(data);
       setSelected(new Set());
       writeSaved({ query, result: data });
-      // Mémorise la zone pour la prochaine fois
-      if (dep !== agent.departement || cp !== agent.postal_code) saveAgentSettings({ departement: dep, postal_code: cp });
       if (data.companies.length === 0) toast.info("Aucune entreprise trouvée avec ces critères.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Recherche impossible.");
@@ -204,7 +198,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
         icon={Radar}
         eyebrow="Scout · Prospection"
         title="Trouve tes prochains clients"
-        description="Scout fouille le registre officiel des PME de ta zone, les note selon ton offre et écrit l'accroche. Lynx va chercher leurs coordonnées."
+        description="Scout fouille le registre officiel des PME de toute la France, les note selon ton offre et écrit l'accroche. Lynx va chercher leurs coordonnées."
         actions={
           <Link href="/parametres#agent" className={buttonVariants({ variant: "outline" })}>
             <SlidersHorizontal />
@@ -244,7 +238,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
             <Input
               id="ag-dep"
               className="h-11"
-              placeholder="ex. 69"
+              placeholder="vide = toute la France"
               maxLength={3}
               value={query.departement}
               onChange={(e) => setQuery({ ...query, departement: e.target.value })}
@@ -432,8 +426,8 @@ function ScoutIdle({ searching = false }: { searching?: boolean }) {
         <p className="text-base font-bold">{searching ? "Scout fouille le registre…" : "Scout est prêt à partir en chasse"}</p>
         <p className="mx-auto mt-1 max-w-md text-[13px] text-muted-foreground">
           {searching
-            ? "Il récupère les PME actives de ta zone, avec leurs dirigeants et leurs chiffres."
-            : "Choisis un secteur et ta zone, puis lance Scout. Il te ramène les PME actives, les note de 0 à 100 et te propose l'accroche parfaite."}
+            ? "Il récupère les PME actives (toute la France si tu ne mets pas de département), avec leurs dirigeants et leurs chiffres."
+            : "Choisis un secteur (et un département si tu veux), puis lance Scout. Il te ramène les PME actives, les note de 0 à 100 et te propose l'accroche parfaite."}
         </p>
       </div>
     </div>

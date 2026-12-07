@@ -1,5 +1,5 @@
-import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, type Enrichment } from "@/lib/agent/claude";
-import { NO_PHONE_REASON, agentAddedToday, callQueue, hoursMissing, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
+import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
+import { NO_PHONE_REASON, agentAddedToday, callQueue, hoursMissing, directMissing, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
 import type { AgentKey, Company } from "@/lib/agent/types";
 import {
@@ -51,6 +51,7 @@ const SCOUT_BUDGET_MS = 150_000;
 const LYNX_PARALLEL = 5;
 /** Marque, dans la mémoire de Lynx, les fiches dont il a déjà cherché les horaires. */
 const HOURS_TAG = "h:";
+const DIRECT_TAG = "d:";
 
 type Memory = {
   day: string;
@@ -117,15 +118,12 @@ function check(agent: EngineAgent, data: AppData, m: Memory, force = false): Che
   if (s.autopilot_paused.includes(agent)) return { work: false, status: "paused", message: "En pause" };
   if (agent === "agenda") return { work: true };
   if (!aiEnabled()) return { work: false, status: "blocked", message: "IA non configurée (ANTHROPIC_API_KEY)" };
-  const zone = Boolean(s.departement || s.postal_code);
   const today = todayYMD();
 
   switch (agent) {
     case "chef":
-      if (!zone) return { work: false, status: "blocked", message: "Zone de prospection à renseigner" };
       return !force && data.plan?.date === today ? { work: false, status: "idle", message: "Plan du jour établi" } : { work: true };
     case "prospection": {
-      if (!zone) return { work: false, status: "blocked", message: "Zone de prospection à renseigner" };
       if (force) return { work: true };
       const added = agentAddedToday(data);
       if (added >= s.daily_leads) return { work: false, status: "idle", message: `Objectif du jour atteint (${added})` };
@@ -137,6 +135,7 @@ function check(agent: EngineAgent, data: AppData, m: Memory, force = false): Che
     case "coordonnees": {
       if (!force && m.done >= LIMITS.lynxPerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
       if (missingContacts(data).some((p) => !m.tried.includes(p.id))) return { work: true };
+      if (directMissing(data).some((p) => !m.tried.includes(DIRECT_TAG + p.id))) return { work: true };
       if (placesEnabled() && hoursMissing(data).some((p) => !m.tried.includes(HOURS_TAG + p.id))) return { work: true };
       return { work: false, status: "idle", message: "Toutes les fiches sont à jour" };
     }
@@ -201,10 +200,10 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
       let exhausted = false;
       while (best.length < target && pagesRead < SCOUT_MAX_PAGES && Date.now() - started < SCOUT_BUDGET_MS) {
         const page = m.pages[sector.key] ?? 1;
+        // toute la France, entreprises déjà installées avec un dirigeant identifié
         const search = await searchCompanies({
-          departement: s.departement,
-          code_postal: s.postal_code,
           secteur: sector.key,
+          established: true,
           tailles: s.sizes,
           page,
         });
@@ -238,7 +237,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         const r = addCompaniesOp(d, kept);
         return { data: r.data, result: r };
       });
-      const tail = exhausted ? ` · tout le registre de ta zone a été lu en ${sector.label}` : "";
+      const tail = exhausted ? ` · tout le registre a été lu en ${sector.label}` : "";
       return {
         text: count
           ? `${plural(count, "prospect")} ajouté${count > 1 ? "s" : ""} (${sector.label}, ${plural(pagesRead, "page")} lue${pagesRead > 1 ? "s" : ""}) : ${kept
@@ -296,6 +295,39 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         current = (await loadData()) ?? current;
       }
 
+      // Puis le contact direct du gérant pour les prospects qui n'ont que le standard
+      let directTried = 0;
+      let directFound = 0;
+      while (Date.now() - started < BUDGET_MS && (force || m.done < LIMITS.lynxPerDay)) {
+        const list = directMissing(current)
+          .filter((p) => !m.tried.includes(DIRECT_TAG + p.id))
+          .slice(0, LYNX_PARALLEL);
+        if (!list.length) break;
+        m.tried.push(...list.map((p) => DIRECT_TAG + p.id));
+        m.done += list.length;
+        await saveMemory();
+        const results: { id: string; e: Enrichment }[] = [];
+        await Promise.all(
+          list.map(async (p) => {
+            try {
+              results.push({ id: p.id, e: await searchContacts(prospectToCompany(p), p.phone) });
+            } catch (e) {
+              if (e instanceof Error && e.message === "no-result") results.push({ id: p.id, e: { website: null, phone: null, email: null, linkedin_url: null, summary: null, direct: null } });
+              else {
+                console.error("lynx direct", p.company, redactKeys(e instanceof Error ? e.message : String(e)));
+                m.tried = m.tried.filter((t) => t !== DIRECT_TAG + p.id); // panne : on réessaiera
+              }
+            }
+          }),
+        );
+        await saveMemory();
+        if (!results.length) throw new Error("Lynx n'a pas pu joindre l'IA, nouvel essai au prochain passage.");
+        directTried += results.length;
+        directFound += results.filter((r) => r.e.direct).length;
+        await mutate((d) => ({ data: results.reduce((acc, r) => applyEnrichmentOp(acc, r.id, r.e), d), result: null }));
+        current = (await loadData()) ?? current;
+      }
+
       // Puis les horaires du samedi des prospects qui ont déjà un numéro (Google Maps seulement, sans IA)
       let hoursChecked = 0;
       let openSaturday = 0;
@@ -324,9 +356,10 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
 
       const parts = [
         tried ? `Numéro trouvé pour ${found} sur ${tried}${setAside ? ` · ${setAside} sans numéro écarté${setAside > 1 ? "s" : ""}` : ""}` : "",
+        directTried ? `Contact direct du gérant trouvé pour ${directFound} sur ${directTried}` : "",
         hoursChecked ? `Horaires vérifiés pour ${hoursChecked} : ${openSaturday} ouvert${openSaturday > 1 ? "s" : ""} le samedi` : "",
       ].filter(Boolean);
-      return { text: parts.join(" · "), created: found + openSaturday };
+      return { text: parts.join(" · "), created: found + directFound + openSaturday };
     }
 
     case "emails": {

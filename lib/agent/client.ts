@@ -71,7 +71,7 @@ export async function enrichProspects(prospects: Prospect[], agent: AgentSetting
     for (let p = queue.shift(); p; p = queue.shift()) {
       const prospect = p;
       try {
-        const { enrichment } = await postJSON<{ enrichment: Partial<Company> }>(
+        const { enrichment } = await postJSON<{ enrichment: Parameters<typeof applyEnrichment>[1] }>(
           "/api/agent/enrichir",
           { company: prospectToCompany(prospect) },
           agent.access_code,
@@ -88,7 +88,7 @@ export async function enrichProspects(prospects: Prospect[], agent: AgentSetting
 }
 
 /**
- * Agent Prospection en autonomie : cherche dans la zone et le secteur donnés,
+ * Agent Prospection en autonomie : cherche dans toute la France et le secteur donné,
  * fait noter les entreprises par l'IA et ajoute les meilleures au pipeline.
  */
 export async function prospectAuto(
@@ -96,12 +96,10 @@ export async function prospectAuto(
   { sector, count, minScore = 55 }: { sector?: string; count: number; minScore?: number },
 ): Promise<{ added: Company[]; sector: string }> {
   const s = sectorByKey(sector ?? "") ?? sectorByKey(agent.sectors[0] ?? "") ?? SECTORS[0];
-  if (!agent.departement && !agent.postal_code) throw new Error("Renseigne ta zone dans Paramètres → Agent de prospection.");
   const page = 1 + Math.floor(Math.random() * 3); // varie les pages d'un jour à l'autre
   const params = new URLSearchParams({
     secteur: s.key,
-    departement: agent.departement,
-    code_postal: agent.postal_code,
+    established: "1",
     tailles: agent.sizes.join(","),
     page: String(page),
   });

@@ -122,9 +122,8 @@ export function AgentsView({ data }: { data: AppData }) {
   const { stats, plan } = computeStats(data, auto);
   const working = AUTO_AGENTS.filter((k) => auto.workers[k].status === "working").length;
   const lastPlan = data.plan;
-  const zoneMissing = !settings.departement && !settings.postal_code;
   const pendingAuto = !!plan && plan.tasks.some((t) => t.auto && t.status !== "done");
-  const canLaunch = busy === null && !!status?.ai && !zoneMissing;
+  const canLaunch = busy === null && !!status?.ai;
 
   async function launch() {
     setBusy("plan");
@@ -171,7 +170,7 @@ export function AgentsView({ data }: { data: AppData }) {
           <>
             <AutopilotSwitch on={autopilotOn} working={working} />
             {autopilotOn ? (
-              <Button variant="brand" size="lg" disabled={!status?.ai || zoneMissing} onClick={() => runNow()}>
+              <Button variant="brand" size="lg" disabled={!status?.ai} onClick={() => runNow()}>
                 <Zap />
                 Tout relancer maintenant
               </Button>
@@ -193,20 +192,11 @@ export function AgentsView({ data }: { data: AppData }) {
         }
       />
 
-      {((status && !status.ai) || zoneMissing) && (
+      {status && !status.ai && (
         <div className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" />
           <p>
-            {zoneMissing && (
-              <>
-                Renseigne ta zone et tes secteurs dans{" "}
-                <Link href="/parametres#agent" className="font-semibold underline">
-                  Paramètres → Équipe d&apos;agents IA
-                </Link>
-                .{" "}
-              </>
-            )}
-            {status && !status.ai && <>L&apos;IA n&apos;est pas configurée (variable ANTHROPIC_API_KEY, voir le README).</>}
+            L&apos;IA n&apos;est pas configurée (variable ANTHROPIC_API_KEY, voir le README).
           </p>
         </div>
       )}
@@ -730,7 +720,7 @@ function PlanCard({ plan, isToday }: { plan: AppData["plan"]; isToday: boolean }
         <div className="px-5 py-12 text-center">
           <p className="text-sm font-semibold">Atlas attend ton signal</p>
           <p className="mx-auto mt-1 max-w-md text-[13px] text-muted-foreground">
-            Avec le pilote auto, Atlas établit le plan tout seul dès que ta zone et ta clé IA sont prêtes. Scout, Lynx, Plume et Chrono
+            Avec le pilote auto, Atlas établit le plan tout seul dès que ta clé IA est prête. Scout, Lynx, Plume et Chrono
             travaillent ensuite chacun de leur côté, sans attendre.
           </p>
         </div>

@@ -152,25 +152,86 @@ export function openOnSaturday(p: { needs: string | null }): boolean | null {
   return line.slice(SATURDAY_PREFIX.length).startsWith("ouvert");
 }
 
-/** Lynx : coordonnées trouvées (ne remplace jamais une valeur déjà saisie). */
+/* ---------- Contact direct du dirigeant ---------- */
+
+export const DIRECT_PREFIX = "Contact direct : ";
+export const STANDARD_PREFIX = "Standard : ";
+export const NO_DIRECT = "aucun trouvé, passer par le standard";
+
+/** Contact direct du dirigeant trouvé par Lynx. null = cherché, rien trouvé. */
+export type DirectContact = { phone: string | null; email: string | null; source: string | null } | null;
+
+function setLine(needs: string | null, prefix: string, value: string): string {
+  const lines = (needs ?? "").split("\n").filter((l) => l && !l.startsWith(prefix));
+  return [...lines, prefix + value].join("\n");
+}
+
+/** Texte de la ligne « Contact direct : … », null si Lynx ne l'a pas encore cherché. */
+export function directContactOf(p: { needs: string | null }): string | null {
+  return p.needs?.split("\n").find((l) => l.startsWith(DIRECT_PREFIX))?.slice(DIRECT_PREFIX.length) ?? null;
+}
+
+/** true : on a une ligne directe ou un email du gérant ; false : rien trouvé ; null : pas encore cherché. */
+export function hasDirectContact(p: { needs: string | null }): boolean | null {
+  const v = directContactOf(p);
+  return v === null ? null : v !== NO_DIRECT;
+}
+
+/** Numéro du standard quand le numéro principal est la ligne directe du gérant. */
+export function standardOf(p: { needs: string | null }): string | null {
+  return p.needs?.split("\n").find((l) => l.startsWith(STANDARD_PREFIX))?.slice(STANDARD_PREFIX.length) ?? null;
+}
+
+/** Lynx : coordonnées trouvées (ne remplace jamais une valeur déjà saisie, sauf par la ligne directe du gérant). */
 export function applyEnrichmentOp(
   d: AppData,
   prospectId: string,
-  e: { website?: string | null; phone?: string | null; email?: string | null; linkedin_url?: string | null; summary?: string | null; saturday?: string | null },
+  e: {
+    website?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    linkedin_url?: string | null;
+    summary?: string | null;
+    saturday?: string | null;
+    /** absent : pas cherché ; null : cherché sans résultat */
+    direct?: DirectContact;
+  },
 ): AppData {
   return {
     ...d,
-    prospects: patchProspect(d, prospectId, (p) => ({
-      ...p,
-      website: p.website ?? e.website ?? null,
-      phone: p.phone ?? e.phone ?? null,
-      email: p.email ?? e.email ?? null,
-      linkedin_url: p.linkedin_url ?? e.linkedin_url ?? null,
-      needs: withSaturday(
+    prospects: patchProspect(d, prospectId, (p) => {
+      let needs = withSaturday(
         e.summary && !p.needs?.includes("Activité : ") ? [p.needs, `Activité : ${e.summary}`].filter(Boolean).join("\n") : p.needs,
         e.saturday,
-      ),
-    })),
+      );
+      let phone = p.phone ?? e.phone ?? null;
+      let email = p.email ?? e.email ?? null;
+      let priority = p.priority;
+      if (e.direct !== undefined) {
+        const dc = e.direct;
+        const found = Boolean(dc && (dc.phone || dc.email));
+        if (dc?.phone && dc.phone !== phone) {
+          // la ligne du gérant devient le numéro à appeler, le standard reste noté en secours
+          if (phone) needs = setLine(needs, STANDARD_PREFIX, phone);
+          phone = dc.phone;
+        }
+        if (dc?.email) email = dc.email;
+        const label = found
+          ? [dc!.phone ? `ligne ${dc!.phone}` : null, dc!.email ? `email ${dc!.email}` : null, dc!.source ? `(${dc!.source})` : null].filter(Boolean).join(" · ")
+          : NO_DIRECT;
+        needs = setLine(needs, DIRECT_PREFIX, label);
+        if (found) priority = "haute";
+      }
+      return {
+        ...p,
+        website: p.website ?? e.website ?? null,
+        phone,
+        email,
+        priority,
+        linkedin_url: p.linkedin_url ?? e.linkedin_url ?? null,
+        needs,
+      };
+    }),
   };
 }
 
@@ -239,7 +300,7 @@ export function buildSnapshot(data: AppData, queues: { to_call: number; to_email
   return {
     date: today,
     weekday: WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()],
-    zone: agent.postal_code ? `code postal ${agent.postal_code}` : agent.departement ? `département ${agent.departement}` : "non renseignée",
+    zone: "toute la France",
     offer: agent.offer,
     daily_leads: agent.daily_leads,
     sectors: SECTORS.filter((s) => sectorKeys.includes(s.key)).map((s) => ({

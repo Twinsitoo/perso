@@ -66,7 +66,25 @@ function toCompany(r: ApiResult, departement: string, postalCode: string): Compa
   };
 }
 
-export type SearchParams = { departement?: string; code_postal?: string; secteur?: string; q?: string; tailles?: string[]; page?: number };
+export type SearchParams = {
+  departement?: string;
+  code_postal?: string;
+  secteur?: string;
+  q?: string;
+  tailles?: string[];
+  page?: number;
+  /** Scout : seulement des entreprises installées (MIN_YEARS ans et plus) avec un dirigeant connu. */
+  established?: boolean;
+};
+
+/** Ancienneté minimale d'une entreprise « déjà en place ». */
+export const MIN_YEARS = 3;
+
+function yearsAgo(n: number) {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() - n);
+  return d.toISOString().slice(0, 10);
+}
 export type SearchResult = { ok: true; body: SearchResponse } | { ok: false; error: string; status: number };
 
 /** Recherche dans le registre officiel (utilisée par la page Recherche et par Scout côté serveur). */
@@ -78,9 +96,9 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
   const sizes = (p.tailles ?? []).filter(Boolean);
   const page = Math.max(1, Math.min(40, Number(p.page) || 1));
 
-  if (!/^(\d{2}|2A|2B|97\d)$/.test(departement) && !/^\d{5}$/.test(postalCode)) {
-    return { ok: false, error: "Indique un département (ex. 69) ou un code postal.", status: 400 };
-  }
+  // Zone facultative : sans département ni code postal, on cherche dans toute la France.
+  const hasDep = /^(\d{2}|2A|2B|97\d)$/.test(departement);
+  const hasCp = /^\d{5}$/.test(postalCode);
   if (!sector && !keyword) {
     return { ok: false, error: "Choisis un secteur ou saisis un mot-clé.", status: 400 };
   }
@@ -94,8 +112,8 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     include: "siege,dirigeants,finances,matching_etablissements",
     tranche_effectif_salarie: (codes.length ? codes : SIZES.flatMap((s) => s.codes)).join(","),
   });
-  if (/^\d{5}$/.test(postalCode)) params.set("code_postal", postalCode);
-  else params.set("departement", departement);
+  if (hasCp) params.set("code_postal", postalCode);
+  else if (hasDep) params.set("departement", departement);
   if (sector?.naf) params.set("activite_principale", sector.naf.join(","));
   if (sector?.section) params.set("section_activite_principale", sector.section);
   if (keyword) params.set("q", keyword);
@@ -119,8 +137,14 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
       excluded++;
       continue;
     }
-    const c = toCompany(r, /^\d{5}$/.test(postalCode) ? "" : departement, postalCode);
-    if (c) companies.push(c);
+    const c = toCompany(r, hasCp || !hasDep ? "" : departement, hasCp ? postalCode : "");
+    if (!c) continue;
+    // Entreprises déjà en place seulement : au moins MIN_YEARS d'existence et un dirigeant identifié à joindre.
+    if (p.established && (!c.leader || !c.created_on || c.created_on > yearsAgo(MIN_YEARS))) {
+      excluded++;
+      continue;
+    }
+    companies.push(c);
   }
 
   const body: SearchResponse = {

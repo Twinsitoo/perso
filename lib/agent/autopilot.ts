@@ -210,7 +210,6 @@ function check(key: AutoAgent): Check {
   if (!data) return { work: false, message: "Chargement…" };
   const agent = agentSettings(data.settings);
   const today = todayYMD();
-  const zone = Boolean(agent.departement || agent.postal_code);
   const ai = Boolean(status?.ai);
   const m = mem();
 
@@ -219,10 +218,8 @@ function check(key: AutoAgent): Check {
 
   switch (key) {
     case "chef":
-      if (!zone) return { work: false, message: "Zone de prospection à renseigner", blocked: true };
       return data.plan?.date === today ? { work: false, message: "Plan du jour établi" } : { work: true };
     case "prospection": {
-      if (!zone) return { work: false, message: "Zone de prospection à renseigner", blocked: true };
       const addedToday = agentAddedToday(data);
       if (addedToday >= agent.daily_leads) return { work: false, message: `Objectif du jour atteint (${addedToday})` };
       if (m.scoutRuns >= LIMITS.scoutRuns) return { work: false, message: "Assez de recherches pour aujourd'hui" };
@@ -485,7 +482,7 @@ export function startAutopilot() {
 export async function runNow(key?: AutoAgent): Promise<RunResult[]> {
   const keys = key ? [key] : AUTO_AGENTS;
   if (isCloud()) {
-    await flushNow(); // le serveur doit voir les derniers réglages (pilote activé, zone…)
+    await flushNow(); // le serveur doit voir les derniers réglages (pilote activé, secteurs…)
     const results = await Promise.all(keys.map((k) => runOnServer(k, true)));
     return results.filter((r): r is RunResult => r !== null);
   }

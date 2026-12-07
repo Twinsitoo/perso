@@ -44,7 +44,7 @@ export const AGENTS: AgentProfile[] = [
     role: "Prospection",
     tagline: "Il repère les PME qui ont besoin de toi.",
     description:
-      "Scout fouille le registre officiel des entreprises dans ta zone et tes secteurs, note chaque PME de 0 à 100 selon ton offre, trouve l'automatisation qui lui parlera et écrit l'accroche.",
+      "Scout fouille le registre officiel des entreprises de toute la France dans tes secteurs (installées depuis 3 ans et plus, dirigeant identifié), note chaque PME de 0 à 100 selon ton offre, trouve l'automatisation qui lui parlera et écrit l'accroche.",
     skills: ["Registre SIRENE", "Score de potentiel", "Idée d'automatisation", "Accroche personnalisée"],
     color: {
       solid: "bg-violet-500",

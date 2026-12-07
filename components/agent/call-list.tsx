@@ -19,7 +19,7 @@ import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { Label } from "@/components/ui/label";
 import { callQueue, isSaturday } from "@/lib/agent/queues";
 import { SECTORS } from "@/lib/agent/sectors";
-import { SATURDAY_PREFIX } from "@/lib/core/data";
+import { SATURDAY_PREFIX, directContactOf, hasDirectContact, standardOf } from "@/lib/core/data";
 import { addBusinessDaysYMD, formatDate, formatTime, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
 import { CALL_OUTCOMES, logCall, type AppData, type CallOutcome } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -132,6 +132,7 @@ export function CallList({ data }: { data: AppData }) {
             const reason = reasonOf(p);
             const late = reason.includes("retard");
             const tag = sectorTag(p.sector);
+            const direct = hasDirectContact(p);
             return (
               <div
                 key={p.id}
@@ -165,11 +166,27 @@ export function CallList({ data }: { data: AppData }) {
                   href={`tel:${p.phone!.replace(/[^\d+]/g, "")}`}
                   className="flex items-center justify-between gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 px-4 py-2.5 text-white shadow-[0_8px_20px_-8px_oklch(0.7_0.18_55/80%)] transition-transform hover:-translate-y-0.5"
                 >
-                  <span className="text-lg font-extrabold tracking-wide tabular-nums">{p.phone}</span>
-                  <span className="grid size-8 place-items-center rounded-full bg-white/25">
+                  <span className="min-w-0">
+                    <span className="block text-lg font-extrabold tracking-wide tabular-nums">{p.phone}</span>
+                    {direct === true && standardOf(p) && (
+                      <span className="block text-[10px] font-semibold opacity-80">Ligne du gérant · standard : {standardOf(p)}</span>
+                    )}
+                  </span>
+                  <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/25">
                     <Phone className="size-4" />
                   </span>
                 </a>
+
+                {direct === true && (
+                  <p className="-mt-1 rounded-xl bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
+                    ✅ Contact direct du gérant : {directContactOf(p)}
+                  </p>
+                )}
+                {direct === false && (
+                  <p className="-mt-1 rounded-xl bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                    ⚠️ Pas de contact direct trouvé : ce numéro est le standard, demande {p.contact_name ?? "le gérant"}.
+                  </p>
+                )}
 
                 <div className="flex flex-wrap gap-1.5">
                   <span

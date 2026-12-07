@@ -310,8 +310,6 @@ export function GoalsForm({ settings }: { settings: Settings }) {
 
 export function AgentSettingsCard({ settings }: { settings: Settings }) {
   const initial = agentSettings(settings);
-  const [departement, setDepartement] = useState(initial.departement);
-  const [postalCode, setPostalCode] = useState(initial.postal_code);
   const [offer, setOffer] = useState(initial.offer);
   const [code, setCode] = useState(initial.access_code);
   const [sectors, setSectors] = useState<string[]>(initial.sectors);
@@ -323,7 +321,7 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
     <Card id="agent" className="scroll-mt-6">
       <CardHeader>
         <CardTitle>Équipe d&apos;agents IA</CardTitle>
-        <CardDescription>Zone, secteurs, rythme de prospection et identité des emails.</CardDescription>
+        <CardDescription>Secteurs (Scout cherche dans toute la France), rythme de prospection et identité des emails.</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -331,15 +329,12 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
           onSubmit={(e) => {
             e.preventDefault();
             run(() => {
-              const dep = departement.trim().toUpperCase();
-              const cp = postalCode.trim();
-              if (dep && !/^(\d{2}|2A|2B|97\d)$/.test(dep)) return { ok: false, error: "Département invalide (ex. 69, 2A, 974)." };
-              if (cp && !/^\d{5}$/.test(cp)) return { ok: false, error: "Code postal invalide (5 chiffres)." };
               const leads = Math.round(Number(dailyLeads));
               if (!Number.isFinite(leads) || leads < 1 || leads > 25) return { ok: false, error: "Prospects par jour : entre 1 et 25." };
               return saveAgentSettings({
-                departement: dep,
-                postal_code: cp,
+                // Scout prospecte dans toute la France : on efface l'ancienne zone
+                departement: "",
+                postal_code: "",
                 offer: offer.trim() || DEFAULT_OFFER,
                 access_code: code.trim(),
                 sectors,
@@ -350,16 +345,6 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
             }, "Réglages de l'agent enregistrés");
           }}
         >
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="agent-dep">Département</Label>
-              <Input id="agent-dep" placeholder="ex. 69" maxLength={3} value={departement} onChange={(e) => setDepartement(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="agent-cp">Code postal (facultatif)</Label>
-              <Input id="agent-cp" placeholder="ex. 69003" inputMode="numeric" maxLength={5} value={postalCode} onChange={(e) => setPostalCode(e.target.value)} />
-            </div>
-          </div>
           <div className="space-y-1.5">
             <p className="text-sm font-medium">Secteurs ciblés par le chef d&apos;équipe</p>
             <div className="flex flex-wrap gap-1.5">

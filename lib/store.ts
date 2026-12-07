@@ -484,7 +484,7 @@ export function runAgendaAgent(): { scheduled: number; cleaned: number } {
 /** Coordonnées trouvées par l'agent (ne remplace jamais une valeur déjà saisie). */
 export function applyEnrichment(
   prospectId: string,
-  e: { website?: string | null; phone?: string | null; email?: string | null; linkedin_url?: string | null; summary?: string | null },
+  e: Parameters<typeof applyEnrichmentOp>[2],
 ) {
   update((d) => applyEnrichmentOp(d, prospectId, e));
 }

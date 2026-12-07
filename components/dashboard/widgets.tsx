@@ -454,7 +454,7 @@ export function EmptyDashboard() {
     {
       icon: Radar,
       title: "Laisse Scout trouver tes premiers prospects",
-      text: "Choisis une zone et des secteurs : Scout fouille le registre officiel et te propose les PME les plus prometteuses.",
+      text: "Choisis tes secteurs : Scout fouille le registre officiel et te propose les PME les plus prometteuses.",
       href: "/recherche",
       cta: "Lancer Scout",
       tone: "bg-violet-100 text-violet-600 dark:bg-violet-500/20 dark:text-violet-300",

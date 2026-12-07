@@ -24,7 +24,7 @@ export function buildSnapshot(data: AppData): TeamSnapshot {
   return {
     date: today,
     weekday: WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()],
-    zone: agent.postal_code ? `code postal ${agent.postal_code}` : agent.departement ? `département ${agent.departement}` : "non renseignée",
+    zone: "toute la France",
     offer: agent.offer,
     daily_leads: agent.daily_leads,
     sectors: SECTORS.filter((s) => sectorKeys.includes(s.key)).map((s) => ({

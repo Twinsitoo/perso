@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
     q: sp.get("q") ?? "",
     tailles: (sp.get("tailles") ?? "").split(","),
     page: Number(sp.get("page")) || 1,
+    established: sp.get("established") === "1",
   });
   return r.ok ? NextResponse.json(r.body) : NextResponse.json({ error: r.error }, { status: r.status });
 }

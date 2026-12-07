@@ -1,5 +1,5 @@
 import { todayYMD, toYMD } from "@/lib/format";
-import { AGENT_SOURCE, openOnSaturday } from "@/lib/core/data";
+import { AGENT_SOURCE, hasDirectContact, openOnSaturday } from "@/lib/core/data";
 import type { AppData } from "@/lib/store";
 import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
@@ -43,7 +43,20 @@ export function callQueue(data: AppData): Prospect[] {
     })
     // Le samedi : seulement les prospects ouverts ce jour-là (et les rappels que tu as fixés à aujourd'hui)
     .filter((p) => !isSaturday(today) || openOnSaturday(p) === true || (p.next_call_at && toYMD(p.next_call_at) === today))
-    .sort(byPriority);
+    // d'abord ceux où on peut joindre le gérant en direct, puis la priorité habituelle
+    .sort((a, b) => directRank(a) - directRank(b) || byPriority(a, b));
+}
+
+/** 0 : contact direct du gérant, 1 : pas encore cherché, 2 : standard seulement. */
+function directRank(p: Prospect) {
+  const d = hasDirectContact(p);
+  return d === true ? 0 : d === null ? 1 : 2;
+}
+
+/** Prospects en cours avec un numéro dont Lynx n'a pas encore cherché le contact direct du gérant. */
+export function directMissing(data: AppData): Prospect[] {
+  const open = openKeys(data);
+  return data.prospects.filter((p) => !p.is_demo && open.has(p.stage) && p.phone && hasDirectContact(p) === null).sort(byPriority);
 }
 
 export function isSaturday(ymd: string) {
