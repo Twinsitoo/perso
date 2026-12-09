@@ -26,6 +26,8 @@ export type CallStatus =
   | "froid";
 
 /** Entrée de la liste « ne plus appeler » : bloque par numéro et par nom, même après réimport. */
+export type Objection = { label: string; answer: string };
+
 export type DoNotCallEntry = { phone: string | null; company: string; at: string; reason?: string | null };
 
 /** Poids du score de priorité (0–100), modifiables dans les paramètres. */
@@ -113,5 +115,11 @@ export type Settings = {
   scoring?: Partial<ScoringWeights>;
   /** Liste « ne plus appeler ». */
   do_not_call?: DoNotCallEntry[];
+  /** Objectif d'appels par jour (60 par défaut). */
+  daily_call_goal?: number;
+  /** Scripts d'appel par secteur (btp, dentaire, restaurant, commun), modifiables dans Paramètres. */
+  call_scripts?: Partial<Record<string, string>>;
+  /** Objections et réponses, modifiables dans Paramètres. */
+  objections?: Objection[];
   updated_at: string;
 };

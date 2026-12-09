@@ -44,6 +44,7 @@ import {
   saveAgentSettings,
   saveGoals,
   saveScoring,
+  saveCallScripts,
   saveSources,
   saveStages,
 } from "@/lib/store";
@@ -51,6 +52,7 @@ import { useSync } from "@/lib/sync";
 import { cn } from "@/lib/utils";
 import type { ScoringWeights, Settings, Stage } from "@/types/database";
 import { DEFAULT_WEIGHTS, WEIGHT_LABELS, weightsOf } from "@/lib/core/score";
+import { DEFAULT_OBJECTIONS, DEFAULT_SCRIPTS, SCRIPT_KEYS, objectionsOf, scriptsOf } from "@/lib/core/scripts";
 
 function slugify(label: string, existing: string[]) {
   const base =
@@ -621,6 +623,75 @@ export function DoNotCallCard({ settings }: { settings: Settings }) {
           </ul>
         </CardContent>
       )}
+    </Card>
+  );
+}
+
+/** Scripts d'appel par secteur et réponses aux objections, affichés en mode appel. */
+export function CallScriptsCard({ settings }: { settings: Settings }) {
+  const [scripts, setScripts] = useState(() => scriptsOf(settings));
+  const [tab, setTab] = useState<(typeof SCRIPT_KEYS)[number]["key"]>("dentaire");
+  const [objections, setObjections] = useState(() => objectionsOf(settings));
+  const { pending, run } = useAction();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Scripts d&apos;appel et objections</CardTitle>
+        <CardDescription>
+          Affichés en mode appel. Variables : [nom du dirigeant], [jour], [heure]. Un paragraphe commençant par « [Si test raté :] » ne s&apos;affiche que si le test appel a raté. Une ligne vide sépare les étapes.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-1 rounded-md border p-0.5">
+            {SCRIPT_KEYS.map((k) => (
+              <button
+                key={k.key}
+                type="button"
+                onClick={() => setTab(k.key)}
+                className={cn("rounded-[5px] px-3 py-1 text-[13px] font-medium", tab === k.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+          <Textarea rows={12} value={scripts[tab]} onChange={(e) => setScripts({ ...scripts, [tab]: e.target.value })} className="text-[13px] leading-relaxed" />
+          <button type="button" className="text-[12px] text-muted-foreground hover:text-foreground" onClick={() => setScripts({ ...scripts, [tab]: DEFAULT_SCRIPTS[tab] })}>
+            Revenir au script par défaut
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-sm font-medium">Objections</p>
+          {objections.map((o, i) => (
+            <div key={i} className="space-y-1.5 rounded-md border p-2.5">
+              <div className="flex gap-2">
+                <Input value={o.label} placeholder="Objection" onChange={(e) => setObjections(objections.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} />
+                <Button type="button" variant="ghost" size="icon" aria-label="Supprimer l'objection" onClick={() => setObjections(objections.filter((_, j) => j !== i))}>
+                  <Trash2 />
+                </Button>
+              </div>
+              <Textarea rows={2} value={o.answer} placeholder="Réponse" onChange={(e) => setObjections(objections.map((x, j) => (j === i ? { ...x, answer: e.target.value } : x)))} className="text-[13px]" />
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setObjections([...objections, { label: "", answer: "" }])}>
+              <Plus />
+              Ajouter une objection
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => setObjections(DEFAULT_OBJECTIONS)}>
+              Objections par défaut
+            </Button>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <Button disabled={pending} onClick={() => run(() => saveCallScripts(scripts, objections), "Scripts enregistrés")}>
+            {pending && <Loader2 className="animate-spin" />}
+            Enregistrer
+          </Button>
+        </div>
+      </CardContent>
     </Card>
   );
 }

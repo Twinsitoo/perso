@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronDown, Mail, Phone, Zap } from "lucide-react";
-import { CallMode } from "./focus-modes";
+import { CallMode } from "./call-session";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -27,12 +27,16 @@ import { cn } from "@/lib/utils";
 import type { Prospect } from "@/types/database";
 
 const OUTCOME_TONE: Record<CallOutcome, string> = {
-  no_answer: "border text-muted-foreground hover:bg-muted hover:text-foreground",
-  talked: "border text-muted-foreground hover:bg-muted hover:text-foreground",
-  callback: "border text-muted-foreground hover:border-amber-500/40 hover:text-amber-500",
-  meeting: "border border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10",
-  not_interested: "border text-muted-foreground hover:border-red-500/40 hover:text-red-500",
+  pas_decroche: "border text-muted-foreground hover:bg-muted hover:text-foreground",
+  barrage: "border text-muted-foreground hover:bg-muted hover:text-foreground",
+  envoyez_mail: "border text-muted-foreground hover:bg-muted hover:text-foreground",
+  rappeler: "border text-muted-foreground hover:border-amber-500/40 hover:text-amber-500",
+  rdv: "border border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10",
+  pas_interesse: "border text-muted-foreground hover:border-red-500/40 hover:text-red-500",
+  ne_plus_appeler: "border text-muted-foreground hover:border-red-500/40 hover:text-red-500",
 };
+/** Sur les cartes : tout sauf « ne plus appeler » (bouton dédié sur la fiche, avec confirmation). */
+const CARD_OUTCOMES = CALL_OUTCOMES.filter((o) => o.key !== "ne_plus_appeler");
 
 /** Étiquette de secteur : pour repérer le type de client d'un coup d'œil. */
 const SECTOR_TAG: Record<string, string> = {
@@ -74,6 +78,8 @@ export function CallList({ data }: { data: AppData }) {
   const [open, setOpen] = useState(true);
   const [dateFor, setDateFor] = useState<{ prospect: Prospect; outcome: CallOutcome } | null>(null);
   const [when, setWhen] = useState("");
+  const [mEmail, setMEmail] = useState("");
+  const [mNeed, setMNeed] = useState("");
   const [focus, setFocus] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("appel"));
 
   // Le mode appel reste monté au même endroit jusqu'à son écran de fin, même quand la liste se vide
@@ -81,10 +87,14 @@ export function CallList({ data }: { data: AppData }) {
   if (queue.length === 0) return <>{modal}</>;
 
   function record(p: Prospect, outcome: CallOutcome, at?: string | null) {
-    const res = logCall(p.id, outcome, { at });
+    const res = logCall(p.id, {
+      outcome,
+      at,
+      meeting: outcome === "rdv" && at ? { at, email: mEmail.trim() || null, need: mNeed.trim() || null } : null,
+    });
     if (!res.ok) return toast.error(res.error);
     const label = CALL_OUTCOMES.find((o) => o.key === outcome)!.label;
-    toast.success(`${p.company} : ${label.toLowerCase()} · agenda mis à jour`);
+    toast.success(res.value.cold ? `${p.company} : 4 appels sans réponse, passé en « froid »` : `${p.company} : ${label.toLowerCase()} · agenda mis à jour`);
   }
 
   return (
@@ -243,14 +253,16 @@ export function CallList({ data }: { data: AppData }) {
                 )}
 
                 <div className="mt-auto flex flex-wrap gap-1.5 border-t pt-3">
-                  {CALL_OUTCOMES.map((o) => (
+                  {CARD_OUTCOMES.map((o) => (
                     <button
                       key={o.key}
                       type="button"
                       className={cn("rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors", OUTCOME_TONE[o.key])}
                       onClick={() => {
-                        if (o.key === "callback" || o.key === "meeting") {
-                          setWhen(`${addBusinessDaysYMD(todayYMD(), o.key === "meeting" ? 2 : 1)}T10:00`);
+                        if (o.key === "rappeler" || o.key === "rdv") {
+                          setWhen(`${addBusinessDaysYMD(todayYMD(), o.key === "rdv" ? 2 : 1)}T10:00`);
+                          setMEmail(p.email ?? "");
+                          setMNeed("");
                           setDateFor({ prospect: p, outcome: o.key });
                         } else record(p, o.key);
                       }}
@@ -268,13 +280,25 @@ export function CallList({ data }: { data: AppData }) {
       <Dialog open={dateFor !== null} onOpenChange={(o) => !o && setDateFor(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>{dateFor?.outcome === "meeting" ? "Date du rendez-vous" : "Quand rappeler ?"}</DialogTitle>
+            <DialogTitle>{dateFor?.outcome === "rdv" ? "RDV Google Meet" : "Quand rappeler ?"}</DialogTitle>
             <DialogDescription>{dateFor?.prospect.company} · ajouté automatiquement à l&apos;agenda.</DialogDescription>
           </DialogHeader>
           <div className="space-y-1.5">
             <Label htmlFor="call-when">Date et heure</Label>
             <Input id="call-when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
           </div>
+          {dateFor?.outcome === "rdv" && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="call-email">Email du contact</Label>
+                <Input id="call-email" type="email" value={mEmail} onChange={(e) => setMEmail(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="call-need">Besoin principal</Label>
+                <Input id="call-need" value={mNeed} onChange={(e) => setMNeed(e.target.value)} placeholder="Appels manqués le midi, relance devis…" />
+              </div>
+            </>
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setDateFor(null)}>
               Annuler

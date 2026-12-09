@@ -18,7 +18,7 @@ import { KanbanBoard } from "@/components/pipeline/kanban-board";
 import { ProspectForm } from "@/components/prospects/prospect-form";
 import { ProspectsTable } from "@/components/prospects/prospects-table";
 import { CloudCard } from "@/components/settings/cloud-card";
-import { AgentSettingsCard, DemoDataCard, BackupCard, DoNotCallCard, GoalsForm, ScoringCard, SourcesEditor, StagesEditor } from "@/components/settings/settings-forms";
+import { AgentSettingsCard, CallScriptsCard, DemoDataCard, BackupCard, DoNotCallCard, GoalsForm, ScoringCard, SourcesEditor, StagesEditor } from "@/components/settings/settings-forms";
 import { formatEUR } from "@/lib/format";
 
 export function PipelineView() {
@@ -166,6 +166,7 @@ export function SettingsView() {
               <div className="space-y-6">
                 <GoalsForm key={`goals-${version}`} settings={settings} />
                 <ScoringCard key={`score-${version}`} settings={settings} />
+                <CallScriptsCard key={`scripts-${version}`} settings={settings} />
                 <DoNotCallCard settings={settings} />
                 <AgentSettingsCard key={`agent-${version}`} settings={settings} />
                 <SourcesEditor key={`sources-${version}`} initial={settings.sources} />

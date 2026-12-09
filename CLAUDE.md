@@ -63,13 +63,13 @@ Python n'est pas installé. Pour les scripts ponctuels, utilise node.
 - `lib/server/sirene.ts` : registre officiel gratuit (recherche-entreprises.api.gouv.fr). Fournit dirigeant, tranche d'effectif, CA, date de création. Gère les erreurs 429 en réessayant.
 - `lib/server/places.ts` : Google Places API (New), Text Search. Donne le téléphone, le site et les horaires. Facultatif.
 - `lib/server/fullenrich.ts` : mobile du gérant en dernier recours. Payant et facultatif.
-- `components/agent/call-list.tsx` (liste d'appels) et `focus-modes.tsx` (mode appel plein écran avec raccourcis 1 à 5, validation express des emails).
+- `components/agent/call-list.tsx` (liste d'appels), `call-session.tsx` (mode appel plein écran : script, objections, résultats 1 à 7, compteur du jour) et `focus-modes.tsx` (coque plein écran, validation express des emails).
 - Colonnes de ciblage (phase 1) : `address`, `mobile_perso`, `legal_form`, `google_rating`, `google_reviews`, `google_place_id`, `establishments`, `headcount`, `revenue`, `call_status`, `call_attempts`. Si la migration n'est pas passée, `lib/server/data.ts` retombe sur les anciennes colonnes (ces champs ne sont alors pas sauvegardés côté serveur).
 - `supabase/schema.sql` : schéma de la base. Toute nouvelle colonne doit y être ajoutée, puis exécutée par Rony dans l'éditeur SQL de Supabase.
 
 ## Données
 
-Tables : `prospects`, `interactions` (type call/email/linkedin/rdv/test avec des notes ; un test porte « Résultat : … » en 1re ligne), `drafts` (emails), `app_state` (clé/valeur : `settings`, `plan`, `corbeille:*`), `engine_state`, `agent_log`.
+Tables : `call_log` (journal d'appels, ajout seul : un trigger refuse modification et suppression), `prospects`, `interactions` (type call/email/linkedin/rdv/test avec des notes ; un test porte « Résultat : … » en 1re ligne), `drafts` (emails), `app_state` (clé/valeur : `settings`, `plan`, `corbeille:*`), `engine_state`, `agent_log`.
 
 - Les **étapes du pipeline** sont configurables (`settings.stages`, de type open/won/lost). Le statut d'un prospect est `stage`.
 - Les infos supplémentaires d'un prospect sont aujourd'hui stockées sous forme de **lignes préfixées dans `needs`** :
@@ -112,7 +112,7 @@ Tables : `prospects`, `interactions` (type call/email/linkedin/rdv/test avec des
 - [x] Phase 0 : exploration et CLAUDE.md
 - [x] Phase 1 : fiches prospects et ciblage (score `lib/core/score.ts`, liste « ne plus appeler » + doublons `lib/core/dnc.ts`, import Google Maps `/api/places` + `components/prospects/places-import.tsx`, fiche `targeting-card.tsx`)
 - [x] Phase 2 : test appel (`lib/core/test-call.ts` : résultats, accroche générée, créneaux par secteur ; interaction de type `test` ; `test-call-dialog.tsx`, panneau `test-now-panel.tsx` sur /prospects ; `hookFor` dans `queues.ts`)
-- [ ] Phase 3 : mode session d'appels
+- [x] Phase 3 : mode session d'appels (`components/agent/call-session.tsx` ; 7 résultats et règles dans `lib/core/calls.ts` + `logCall` du store ; scripts et objections `lib/core/scripts.ts`, modifiables dans Paramètres ; journal `call_log` en ajout seul via `/api/call-log`, migration `2026-12-09-phase3-journal-appels.sql`)
 - [ ] Phase 4 : relances email
 - [ ] Phase 5 : brief RDV
 - [ ] Phase 6 : conformité

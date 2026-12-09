@@ -21,10 +21,11 @@ import { buildDemoData } from "@/lib/demo-data";
 import { prospectSchema, type ProspectInput } from "@/lib/validation";
 import type { AgentSettings, Company, EmailDraft, TeamPlan, TeamTask } from "@/lib/agent/types";
 import { addBusinessDaysYMD, todayYMD } from "@/lib/format";
-import type { CallStatus, Interaction, InteractionType, Prospect, ScoringWeights, Settings, Stage } from "@/types/database";
+import type { CallStatus, Interaction, InteractionType, Objection, Prospect, ScoringWeights, Settings, Stage } from "@/types/database";
 import { blocklistOf, duplicateIndex, isBlocked } from "@/lib/core/dnc";
 import { testNotes, type TestResult } from "@/lib/core/test-call";
-import { notifyLocalChange, onRemoteData, registerReader } from "@/lib/sync";
+import { callNotes, nextRetry, statusFor, type CallResultInput } from "@/lib/core/calls";
+import { appendCallLog, notifyLocalChange, onRemoteData, registerReader, type CallLogEntry } from "@/lib/sync";
 
 export { AGENT_SOURCE, agentSettings, type AppData } from "@/lib/core/data";
 
@@ -467,20 +468,8 @@ export function markDraftSent(id: string) {
   });
 }
 
-export type CallOutcome = "no_answer" | "talked" | "callback" | "meeting" | "not_interested";
+export { CALL_OUTCOMES, type CallOutcome } from "@/lib/core/calls";
 
-export const CALL_OUTCOMES: { key: CallOutcome; label: string }[] = [
-  { key: "no_answer", label: "Pas de réponse" },
-  { key: "talked", label: "Échange, à relancer" },
-  { key: "callback", label: "À rappeler" },
-  { key: "meeting", label: "RDV fixé" },
-  { key: "not_interested", label: "Pas intéressé" },
-];
-
-/**
- * Résultat d'un appel : historique + mise à jour automatique de l'étape et de l'agenda.
- * `at` (ISO) est obligatoire pour « À rappeler » et « RDV fixé ».
- */
 /** Test appel (appel « client lambda » à une heure chargée) : enregistré dans l'historique, sans toucher au pipeline. */
 export function logTest(prospectId: string, result: TestResult, opts: { at?: string | null; note?: string | null } = {}) {
   update((d) => {
@@ -490,34 +479,78 @@ export function logTest(prospectId: string, result: TestResult, opts: { at?: str
   });
 }
 
-export function logCall(prospectId: string, outcome: CallOutcome, opts: { at?: string | null; notes?: string } = {}): Result {
-  if ((outcome === "callback" || outcome === "meeting") && !opts.at) return { ok: false, error: "Choisis une date." };
-  const label = CALL_OUTCOMES.find((o) => o.key === outcome)!.label;
-  update((d) => {
+/**
+ * Résultat d'un appel (mode session, touches 1 à 7) : historique + statut d'appel + étape + agenda.
+ * - pas décroché : rappel auto le jour ouvré suivant à une autre heure, « froid » après 4 essais ;
+ * - barrage / rappeler : rappel à la date choisie ;
+ * - envoyez un mail : email noté, relance à J+3 ;
+ * - RDV pris : RDV Google Meet (date, email, besoin principal) ;
+ * - pas intéressé : perdu ; ne plus appeler : liste de blocage définitive.
+ */
+export function logCall(prospectId: string, r: CallResultInput): Result<{ cold: boolean }> {
+  if ((r.outcome === "rappeler" || r.outcome === "rdv") && !(r.at || r.meeting?.at)) return { ok: false, error: "Choisis une date." };
+  let cold = false;
+  let entry: CallLogEntry | null = null;
+  update((d0) => {
     const today = todayYMD();
-    const stages = d.settings.stages;
+    const stages = d0.settings.stages;
+    const first = openStages(stages)[0]?.key;
     const lost = stages.find((s) => s.type === "lost")?.key;
     const meetingStage = stages.find((s) => s.key === "call")?.key ?? contactedStage(stages);
+    const now = nowISO();
+    const d = r.outcome === "ne_plus_appeler" ? doNotCallOp(d0, prospectId, r.objection ?? r.note ?? "Demande du prospect") : d0;
+    const before = d.prospects.find((p) => p.id === prospectId);
+    if (!before) return d0;
+    const attempts = (before.call_attempts ?? 0) + (r.outcome === "pas_decroche" ? 1 : 0);
+    const status = statusFor(r.outcome, attempts);
+    cold = status === "froid";
+    const extra: Interaction[] = [];
+    if (r.outcome === "rdv" && r.meeting) {
+      extra.push({ ...newInteraction(prospectId, "rdv", ["RDV Google Meet", r.meeting.need ? `Besoin : ${r.meeting.need}` : null, r.meeting.email ? `Email : ${r.meeting.email}` : null].filter(Boolean).join(" — ")), occurred_at: r.meeting.at });
+    }
+    entry = { prospect_id: prospectId, company: before.company, phone: before.phone, outcome: r.outcome, objection: r.objection ?? null, note: r.note?.trim() || null, called_at: now };
+    const contacted = (p: Prospect) => (p.stage === first ? contactedStage(stages) : p.stage);
     return {
       ...d,
-      interactions: [newInteraction(prospectId, "call", [label, opts.notes?.trim()].filter(Boolean).join(" — ")), ...d.interactions],
+      interactions: [newInteraction(prospectId, "call", callNotes(r)), ...extra, ...d.interactions],
       prospects: patchProspect(d, prospectId, (p) => {
-        switch (outcome) {
-          case "no_answer":
-            return { ...p, next_follow_up: addBusinessDaysYMD(today, 1) };
-          case "talked":
-            return { ...p, stage: p.stage === openStages(stages)[0]?.key ? contactedStage(stages) : p.stage, next_follow_up: addBusinessDaysYMD(today, 5) };
-          case "callback":
-            return { ...p, stage: p.stage === openStages(stages)[0]?.key ? contactedStage(stages) : p.stage, next_call_at: opts.at!, next_follow_up: null };
-          case "meeting":
-            return { ...p, stage: meetingStage, next_call_at: opts.at!, next_follow_up: null };
-          case "not_interested":
-            return { ...p, stage: lost ?? p.stage, lost_reason: "Pas intéressé", next_follow_up: null, next_call_at: null };
+        const base = { ...p, call_status: status, call_attempts: attempts, email: r.email?.trim() || r.meeting?.email?.trim() || p.email };
+        switch (r.outcome) {
+          case "pas_decroche":
+            return cold ? { ...base, next_call_at: null, next_follow_up: null } : { ...base, next_call_at: nextRetry(p, attempts), next_follow_up: null };
+          case "barrage":
+            return { ...base, next_call_at: r.at ?? nextRetry(p, attempts), next_follow_up: null };
+          case "rappeler":
+            return { ...base, stage: contacted(p), next_call_at: r.at!, next_follow_up: null };
+          case "envoyez_mail":
+            return { ...base, stage: contacted(p), next_call_at: null, next_follow_up: addBusinessDaysYMD(today, 3) };
+          case "rdv": {
+            const need = r.meeting?.need?.trim();
+            const needs = need
+              ? [`Besoin principal : ${need}`, ...(p.needs ?? "").split("\n").filter((l) => l && !l.startsWith("Besoin principal : "))].join("\n")
+              : p.needs;
+            return { ...base, stage: meetingStage, next_call_at: r.meeting?.at ?? r.at!, next_follow_up: null, needs };
+          }
+          case "pas_interesse":
+            return { ...base, stage: lost ?? p.stage, lost_reason: "Pas intéressé", next_follow_up: null, next_call_at: null };
+          case "ne_plus_appeler":
+            return { ...base, call_status: "ne_plus_appeler", next_follow_up: null, next_call_at: null };
         }
       }),
     };
   });
+  if (entry) void appendCallLog(entry);
+  return { ok: true, value: { cold } };
+}
+
+export function saveCallScripts(scripts: Partial<Record<string, string>>, objections: Objection[]): Result {
+  const clean = objections.map((o) => ({ label: o.label.trim(), answer: o.answer.trim() })).filter((o) => o.label && o.answer);
+  update((d) => ({ ...d, settings: { ...d.settings, call_scripts: scripts, objections: clean, updated_at: nowISO() } }));
   return { ok: true, value: undefined };
+}
+
+export function setDailyCallGoal(goal: number) {
+  update((d) => ({ ...d, settings: { ...d.settings, daily_call_goal: Math.max(1, Math.min(500, Math.round(goal))) } }));
 }
 
 /**

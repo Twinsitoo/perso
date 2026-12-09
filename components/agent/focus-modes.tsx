@@ -4,20 +4,16 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { ArrowRight, Check, Copy, Globe, Loader2, Phone, PartyPopper, Send, SkipForward, Trash2, X } from "lucide-react";
+import { ArrowRight, Copy, Loader2, Phone, PartyPopper, Send, SkipForward, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
-import { LinkedinIcon } from "@/components/ui/linkedin-icon";
 import { composeEmail, sendDraft } from "@/lib/agent/client";
-import { callQueue, hookFor } from "@/lib/agent/queues";
-import { addBusinessDaysYMD, formatDate, formatTime, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
-import { CALL_OUTCOMES, agentSettings, deleteDraft, logCall, updateDraft, type AppData, type CallOutcome } from "@/lib/store";
+import { agentSettings, deleteDraft, updateDraft, type AppData } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import type { Prospect } from "@/types/database";
 
 /* ---------- Coque plein écran ---------- */
 
-function Overlay({
+export function Overlay({
   title,
   progress,
   onClose,
@@ -67,7 +63,7 @@ function Overlay({
   );
 }
 
-function Done({ title, lines, onClose, cta }: { title: string; lines: string[]; onClose: () => void; cta?: { href: string; label: string } }) {
+export function Done({ title, lines, onClose, cta }: { title: string; lines: string[]; onClose: () => void; cta?: { href: string; label: string } }) {
   return (
     <div className=" mx-auto grid max-w-md place-items-center gap-4 py-16 text-center">
       <span className="grid size-16 place-items-center rounded-lg bg-primary text-primary-foreground">
@@ -94,231 +90,17 @@ function Done({ title, lines, onClose, cta }: { title: string; lines: string[]; 
   );
 }
 
-function useKeys(handler: (e: KeyboardEvent) => void) {
+export function useKeys(handler: (e: KeyboardEvent) => void) {
   useEffect(() => {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, [handler]);
 }
 
-const isTyping = (e: KeyboardEvent) => {
+export const isTyping = (e: KeyboardEvent) => {
   const el = e.target as HTMLElement | null;
   return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable);
 };
-
-/* ---------- Mode appel : un prospect à la fois, on enchaîne ---------- */
-
-const OUTCOME_STYLE: Record<CallOutcome, string> = {
-  no_answer: "border bg-card text-foreground hover:bg-muted",
-  talked: "border bg-card text-foreground hover:bg-muted",
-  callback: "border bg-card text-foreground hover:border-amber-500/50",
-  meeting: "border border-emerald-500/50 bg-emerald-500/10 text-foreground hover:bg-emerald-500/20",
-  not_interested: "border bg-card text-foreground hover:border-red-500/50",
-};
-
-function pick(p: Prospect, prefix: string) {
-  return p.needs?.split("\n").find((l) => l.startsWith(prefix))?.slice(prefix.length) ?? null;
-}
-
-function reasonOf(p: Prospect) {
-  const today = todayYMD();
-  if (p.next_call_at && toYMD(p.next_call_at) <= today) return `Rappel prévu ${toYMD(p.next_call_at) === today ? `à ${formatTime(p.next_call_at)}` : "en retard"}`;
-  if (p.next_follow_up && p.next_follow_up < today) return `Relance en retard (${formatDate(p.next_follow_up)})`;
-  if (p.next_follow_up === today) return "Relance du jour";
-  return "Premier appel";
-}
-
-export function CallMode({ data, onClose }: { data: AppData; onClose: () => void }) {
-  const [ids] = useState(() => callQueue(data).map((p) => p.id));
-  const [index, setIndex] = useState(0);
-  const [pending, setPending] = useState<CallOutcome | null>(null);
-  const [when, setWhen] = useState("");
-  const [tally, setTally] = useState<Partial<Record<CallOutcome, number>>>({});
-  const [copied, setCopied] = useState(false);
-
-  const byId = new Map(data.prospects.map((p) => [p.id, p]));
-  const p = index < ids.length ? byId.get(ids[index]) : undefined;
-  const finished = index >= ids.length;
-
-  function next() {
-    setPending(null);
-    setCopied(false);
-    setIndex((i) => i + 1);
-  }
-
-  function record(outcome: CallOutcome, at?: string | null) {
-    if (!p) return;
-    const res = logCall(p.id, outcome, { at });
-    if (!res.ok) return toast.error(res.error);
-    setTally((t) => ({ ...t, [outcome]: (t[outcome] ?? 0) + 1 }));
-    next();
-  }
-
-  function choose(outcome: CallOutcome) {
-    if (outcome === "callback" || outcome === "meeting") {
-      setWhen(`${addBusinessDaysYMD(todayYMD(), outcome === "meeting" ? 2 : 1)}T10:00`);
-      setPending(outcome);
-    } else record(outcome);
-  }
-
-  function confirmDate() {
-    const iso = parisLocalToISO(when);
-    if (!iso || !pending) return toast.error("Date invalide.");
-    record(pending, iso);
-  }
-
-  useKeys((e) => {
-    if (e.key === "Escape") return onClose();
-    if (finished) return;
-    if (pending && e.key === "Enter") {
-      e.preventDefault();
-      return confirmDate();
-    }
-    if (isTyping(e)) return;
-    const n = Number(e.key);
-    // preventDefault : la touche ne doit pas être tapée dans le champ date qui s'ouvre
-    if (n >= 1 && n <= CALL_OUTCOMES.length) {
-      e.preventDefault();
-      return choose(CALL_OUTCOMES[n - 1].key);
-    }
-    if (e.key === "ArrowRight" || e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      return next();
-    }
-  });
-
-  if (!p && !finished) {
-    // Prospect supprimé entre-temps : on passe au suivant au prochain rendu
-    queueMicrotask(next);
-  }
-
-  const hook = p ? hookFor(data, p)?.text ?? null : null;
-  const idea = p ? pick(p, "Idée d'automatisation : ") : null;
-  const total = Object.values(tally).reduce((s, n) => s + (n ?? 0), 0);
-
-  return (
-    <Overlay title="Mode appel" progress={{ index, total: ids.length }} onClose={onClose} tone="bg-primary">
-      {finished ? (
-        <Done
-          title={total ? "Session d'appels terminée !" : "Plus personne à appeler"}
-          lines={[
-            `${total} appel${total > 1 ? "s" : ""} notés`,
-            ...CALL_OUTCOMES.filter((o) => tally[o.key]).map((o) => `${o.label} : ${tally[o.key]}`),
-            ...(total ? ["Chrono a mis l'agenda à jour."] : []),
-          ]}
-          onClose={onClose}
-          cta={{ href: "/emails", label: "Valider les emails" }}
-        />
-      ) : p ? (
-        <div key={p.id} className=" mx-auto grid max-w-4xl gap-6 lg:grid-cols-[1.1fr_1fr]">
-          <div className="space-y-5">
-            <div className="flex items-start gap-4">
-              <InitialsAvatar name={p.company} className="size-16 rounded-lg text-lg" />
-              <div className="min-w-0">
-                <p className="text-2xl font-semibold tracking-tight">{p.contact_name ?? p.company}</p>
-                <p className="text-sm text-muted-foreground">{[p.contact_name ? p.company : null, p.job_title, p.city].filter(Boolean).join(" · ")}</p>
-                <span className="mt-2 inline-block rounded-full bg-muted px-2.5 py-0.5 text-[11px] font-semibold">{reasonOf(p)}</span>
-              </div>
-            </div>
-
-            <a
-              href={`tel:${p.phone!.replace(/[^\d+]/g, "")}`}
-              className="flex items-center justify-between gap-3 rounded-lg bg-primary px-6 py-5 text-primary-foreground hover:bg-primary/90 transition-transform"
-            >
-              <span className="text-3xl font-semibold tracking-wide tabular-nums">{p.phone}</span>
-              <span className="grid size-12 place-items-center rounded-full bg-white/25">
-                <Phone className="size-6" />
-              </span>
-            </a>
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={async () => {
-                  await navigator.clipboard.writeText(p.phone!).catch(() => null);
-                  setCopied(true);
-                }}
-              >
-                {copied ? <Check /> : <Copy />}
-                {copied ? "Copié" : "Copier le numéro"}
-              </Button>
-              {p.website && (
-                <a href={p.website} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-semibold hover:bg-accent">
-                  <Globe className="size-3.5" />
-                  Site
-                </a>
-              )}
-              {p.linkedin_url && (
-                <a href={p.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-3 text-xs font-semibold hover:bg-accent">
-                  <LinkedinIcon className="size-3.5" />
-                  LinkedIn
-                </a>
-              )}
-              <Link href={`/prospects/${p.id}`} className="inline-flex h-8 items-center rounded-lg border bg-card px-3 text-xs font-semibold hover:bg-accent">
-                Fiche complète
-              </Link>
-            </div>
-
-            {hook && (
-              <div className="rounded-lg bg-primary/5 px-4 py-3">
-                <p className="mb-1 text-[11px] font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">Ton accroche</p>
-                <p className="text-[15px] leading-relaxed">{hook}</p>
-              </div>
-            )}
-            {idea && (
-              <div className="rounded-lg bg-amber-50 px-4 py-3 dark:bg-amber-500/10">
-                <p className="mb-1 text-[11px] font-semibold tracking-wide text-amber-700 uppercase dark:text-amber-300">Automatisation à proposer</p>
-                <p className="text-[14px]">{idea}</p>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-3">
-            <p className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Résultat de l&apos;appel</p>
-            {CALL_OUTCOMES.map((o, i) => (
-              <button
-                key={o.key}
-                type="button"
-                onClick={() => choose(o.key)}
-                className={cn(
-                  "flex w-full items-center justify-between rounded-lg px-5 py-4 text-left text-[15px] font-semibold transition-all",
-                  OUTCOME_STYLE[o.key],
-                  pending === o.key && "ring-4 ring-primary/40",
-                )}
-              >
-                {o.label}
-                <kbd className="rounded-lg bg-black/10 px-2 py-0.5 text-xs font-semibold">{i + 1}</kbd>
-              </button>
-            ))}
-            {pending && (
-              <div className=" space-y-2 rounded-lg border bg-card p-4">
-                <label htmlFor="cm-when" className="text-[13px] font-semibold">
-                  {pending === "meeting" ? "Date du rendez-vous" : "Quand rappeler ?"}
-                </label>
-                <input
-                  id="cm-when"
-                  type="datetime-local"
-                  autoFocus
-                  value={when}
-                  onChange={(e) => setWhen(e.target.value)}
-                  className="h-10 w-full rounded-lg border bg-background px-3 text-sm"
-                />
-                <Button variant="brand" className="w-full" onClick={confirmDate}>
-                  <Check />
-                  Valider et suivant <kbd className="ml-1 rounded border border-white/40 px-1 text-[10px]">Entrée</kbd>
-                </Button>
-              </div>
-            )}
-            <Button variant="ghost" className="w-full" onClick={next}>
-              <SkipForward />
-              Passer <kbd className="ml-1 rounded border px-1 text-[10px]">→</kbd>
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </Overlay>
-  );
-}
 
 /* ---------- Validation express des emails ---------- */
 

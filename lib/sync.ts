@@ -224,3 +224,39 @@ export function retrySync() {
   void flush();
   void pull();
 }
+
+/* ---------------------------------------------------------------------------
+ * Journal d'appels (table call_log, ajout seul) : une ligne par appel, jamais modifiée.
+ * Si l'envoi échoue, la ligne attend dans le navigateur et repart au prochain appel.
+ * ------------------------------------------------------------------------- */
+
+export type CallLogEntry = {
+  prospect_id: string;
+  company: string;
+  phone: string | null;
+  outcome: string;
+  objection: string | null;
+  note: string | null;
+  called_at: string;
+};
+
+const CALL_LOG_QUEUE = "twinia-call-log-queue";
+
+export async function appendCallLog(entry: CallLogEntry) {
+  if (typeof window === "undefined") return;
+  let queue: CallLogEntry[] = [];
+  try {
+    queue = JSON.parse(localStorage.getItem(CALL_LOG_QUEUE) ?? "[]");
+  } catch {}
+  queue.push({ ...entry, id: crypto.randomUUID() } as CallLogEntry);
+  localStorage.setItem(CALL_LOG_QUEUE, JSON.stringify(queue.slice(-500)));
+  if (snapshot.mode !== "cloud") return;
+  try {
+    const res = await fetch("/api/call-log", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-agent-code": accessCode() },
+      body: JSON.stringify({ entries: queue }),
+    });
+    if (res.ok) localStorage.removeItem(CALL_LOG_QUEUE);
+  } catch {}
+}
