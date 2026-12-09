@@ -5,10 +5,30 @@ import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
 import { blocklistOf, isBlocked } from "@/lib/core/dnc";
 import { scoreProspect, weightsOf, type ScoreResult } from "@/lib/core/score";
+import { isTestTime, lastTests, testHook } from "@/lib/core/test-call";
 
 /** Score de priorité 0–100 d'une fiche (voir lib/core/score.ts). */
 export function scoreOf(data: AppData, p: Prospect): ScoreResult {
-  return scoreProspect(p, weightsOf(data.settings), { direct: hasDirectContact(p) === true });
+  return scoreProspect(p, weightsOf(data.settings), { direct: hasDirectContact(p) === true, testFailed: lastTests(data.interactions).get(p.id)?.failed === true });
+}
+
+/** Accroche à dire au téléphone : celle du test appel raté (la plus forte), sinon celle de Scout. */
+export function hookFor(data: AppData, p: Prospect): { text: string; fromTest: boolean } | null {
+  const t = lastTests(data.interactions).get(p.id);
+  const fromTest = t ? testHook(p, t) : null;
+  if (fromTest) return { text: fromTest, fromTest: true };
+  const scout = p.needs?.split("\n").find((l) => l.startsWith("Accroche : "))?.slice(11);
+  return scout ? { text: scout, fromTest: false } : null;
+}
+
+/** Prospects à tester maintenant : bon créneau pour leur secteur, jamais testés, ouverts, avec un numéro. */
+export function testQueue(data: AppData, now = new Date()): Prospect[] {
+  const open = openKeys(data);
+  const tested = lastTests(data.interactions);
+  const blocked = blockedIds(data);
+  return data.prospects
+    .filter((p) => open.has(p.stage) && p.phone && !tested.has(p.id) && !blocked.has(p.id) && isTestTime(p, now))
+    .sort((a, b) => scoreOf(data, b).score - scoreOf(data, a).score);
 }
 
 /** Fiches qu'on ne doit plus contacter : liste « ne plus appeler » ou statut « froid ». */

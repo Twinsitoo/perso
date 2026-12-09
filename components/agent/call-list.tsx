@@ -17,7 +17,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { Label } from "@/components/ui/label";
-import { callQueue, isSaturday, scoreOf } from "@/lib/agent/queues";
+import { callQueue, hookFor, isSaturday, scoreOf } from "@/lib/agent/queues";
 import { isMicro } from "@/lib/core/score";
 import { SECTORS } from "@/lib/agent/sectors";
 import { SATURDAY_PREFIX, directContactOf, genericEmailOf, hasDirectContact, standardOf } from "@/lib/core/data";
@@ -33,10 +33,6 @@ const OUTCOME_TONE: Record<CallOutcome, string> = {
   meeting: "border border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10",
   not_interested: "border text-muted-foreground hover:border-red-500/40 hover:text-red-500",
 };
-
-function hookOf(p: Prospect) {
-  return p.needs?.split("\n").find((l) => l.startsWith("Accroche : "))?.slice(11) ?? null;
-}
 
 /** Étiquette de secteur : pour repérer le type de client d'un coup d'œil. */
 const SECTOR_TAG: Record<string, string> = {
@@ -128,7 +124,7 @@ export function CallList({ data }: { data: AppData }) {
       {open && (
         <div className="grid gap-3 border-t p-4 sm:grid-cols-2 xl:grid-cols-3">
           {queue.slice(0, 30).map((p, i) => {
-            const hook = hookOf(p);
+            const hook = hookFor(data, p);
             const reason = reasonOf(p);
             const late = reason.includes("retard");
             const tag = sectorTag(p.sector);
@@ -238,11 +234,11 @@ export function CallList({ data }: { data: AppData }) {
                 {hook && (
                   <p
                     tabIndex={0}
-                    aria-label="Accroche de Scout (fais défiler pour tout lire)"
+                    aria-label="Accroche (fais défiler pour tout lire)"
                     className="max-h-24 overflow-y-auto overscroll-contain rounded-md bg-muted/60 px-3 py-2 text-xs leading-relaxed text-foreground/80 [scrollbar-width:thin] focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                   >
-                    <span className="font-semibold">Accroche de Scout · </span>
-                    {hook}
+                    <span className="font-semibold">{hook.fromTest ? "Test appel raté · " : "Accroche de Scout · "}</span>
+                    {hook.text}
                   </p>
                 )}
 

@@ -69,7 +69,7 @@ Python n'est pas installé. Pour les scripts ponctuels, utilise node.
 
 ## Données
 
-Tables : `prospects`, `interactions` (type call/email/linkedin/rdv avec des notes), `drafts` (emails), `app_state` (clé/valeur : `settings`, `plan`, `corbeille:*`), `engine_state`, `agent_log`.
+Tables : `prospects`, `interactions` (type call/email/linkedin/rdv/test avec des notes ; un test porte « Résultat : … » en 1re ligne), `drafts` (emails), `app_state` (clé/valeur : `settings`, `plan`, `corbeille:*`), `engine_state`, `agent_log`.
 
 - Les **étapes du pipeline** sont configurables (`settings.stages`, de type open/won/lost). Le statut d'un prospect est `stage`.
 - Les infos supplémentaires d'un prospect sont aujourd'hui stockées sous forme de **lignes préfixées dans `needs`** :
@@ -111,7 +111,7 @@ Tables : `prospects`, `interactions` (type call/email/linkedin/rdv avec des note
 
 - [x] Phase 0 : exploration et CLAUDE.md
 - [x] Phase 1 : fiches prospects et ciblage (score `lib/core/score.ts`, liste « ne plus appeler » + doublons `lib/core/dnc.ts`, import Google Maps `/api/places` + `components/prospects/places-import.tsx`, fiche `targeting-card.tsx`)
-- [ ] Phase 2 : test appel
+- [x] Phase 2 : test appel (`lib/core/test-call.ts` : résultats, accroche générée, créneaux par secteur ; interaction de type `test` ; `test-call-dialog.tsx`, panneau `test-now-panel.tsx` sur /prospects ; `hookFor` dans `queues.ts`)
 - [ ] Phase 3 : mode session d'appels
 - [ ] Phase 4 : relances email
 - [ ] Phase 5 : brief RDV

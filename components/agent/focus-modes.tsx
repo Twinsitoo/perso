@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { LinkedinIcon } from "@/components/ui/linkedin-icon";
 import { composeEmail, sendDraft } from "@/lib/agent/client";
-import { callQueue } from "@/lib/agent/queues";
+import { callQueue, hookFor } from "@/lib/agent/queues";
 import { addBusinessDaysYMD, formatDate, formatTime, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
 import { CALL_OUTCOMES, agentSettings, deleteDraft, logCall, updateDraft, type AppData, type CallOutcome } from "@/lib/store";
 import { cn } from "@/lib/utils";
@@ -192,7 +192,7 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
     queueMicrotask(next);
   }
 
-  const hook = p ? pick(p, "Accroche : ") : null;
+  const hook = p ? hookFor(data, p)?.text ?? null : null;
   const idea = p ? pick(p, "Idée d'automatisation : ") : null;
   const total = Object.values(tally).reduce((s, n) => s + (n ?? 0), 0);
 

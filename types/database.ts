@@ -11,7 +11,7 @@ export type Stage = {
 
 export type Priority = "haute" | "moyenne" | "basse";
 
-export type InteractionType = "call" | "email" | "linkedin" | "rdv";
+export type InteractionType = "call" | "email" | "linkedin" | "rdv" | "test";
 
 /** Statut d'appel (le résultat du dernier appel), à côté de l'étape commerciale du pipeline. */
 export type CallStatus =

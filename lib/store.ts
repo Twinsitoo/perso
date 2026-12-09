@@ -23,6 +23,7 @@ import type { AgentSettings, Company, EmailDraft, TeamPlan, TeamTask } from "@/l
 import { addBusinessDaysYMD, todayYMD } from "@/lib/format";
 import type { CallStatus, Interaction, InteractionType, Prospect, ScoringWeights, Settings, Stage } from "@/types/database";
 import { blocklistOf, duplicateIndex, isBlocked } from "@/lib/core/dnc";
+import { testNotes, type TestResult } from "@/lib/core/test-call";
 import { notifyLocalChange, onRemoteData, registerReader } from "@/lib/sync";
 
 export { AGENT_SOURCE, agentSettings, type AppData } from "@/lib/core/data";
@@ -480,6 +481,15 @@ export const CALL_OUTCOMES: { key: CallOutcome; label: string }[] = [
  * Résultat d'un appel : historique + mise à jour automatique de l'étape et de l'agenda.
  * `at` (ISO) est obligatoire pour « À rappeler » et « RDV fixé ».
  */
+/** Test appel (appel « client lambda » à une heure chargée) : enregistré dans l'historique, sans toucher au pipeline. */
+export function logTest(prospectId: string, result: TestResult, opts: { at?: string | null; note?: string | null } = {}) {
+  update((d) => {
+    const i = newInteraction(prospectId, "test", testNotes(result, opts.note));
+    if (opts.at) i.occurred_at = opts.at;
+    return { ...d, interactions: [i, ...d.interactions] };
+  });
+}
+
 export function logCall(prospectId: string, outcome: CallOutcome, opts: { at?: string | null; notes?: string } = {}): Result {
   if ((outcome === "callback" || outcome === "meeting") && !opts.at) return { ok: false, error: "Choisis une date." };
   const label = CALL_OUTCOMES.find((o) => o.key === outcome)!.label;

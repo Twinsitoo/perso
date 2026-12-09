@@ -11,6 +11,7 @@ import { AgendaView } from "@/components/agenda/agenda-view";
 import { AgentView } from "@/components/agent/agent-view";
 import { EmailsView } from "@/components/agent/emails-view";
 import { CallList } from "@/components/agent/call-list";
+import { TestNowPanel } from "@/components/prospects/test-now-panel";
 import { AgentsView } from "@/components/agent/agents-view";
 import { PlacesImport } from "@/components/prospects/places-import";
 import { KanbanBoard } from "@/components/pipeline/kanban-board";
@@ -75,6 +76,7 @@ export function ProspectsView() {
               </Link>
             }
           />
+          <TestNowPanel data={data} />
           <CallList data={data} />
           <ProspectsTable prospects={data.prospects} settings={data.settings} />
         </div>

@@ -55,6 +55,7 @@ export const INTERACTION_TYPES: { value: InteractionType; label: string }[] = [
   { value: "email", label: "Email" },
   { value: "linkedin", label: "Message LinkedIn" },
   { value: "rdv", label: "Rendez-vous" },
+  { value: "test", label: "Test appel" },
 ];
 
 export function interactionLabel(t: string) {

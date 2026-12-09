@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Ban, Globe, Star, TriangleAlert, Users } from "lucide-react";
+import { Ban, Copy, Globe, PhoneOutgoing, Star, TriangleAlert, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -16,7 +16,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { scoreOf } from "@/lib/agent/queues";
+import { hookFor, scoreOf } from "@/lib/agent/queues";
+import { TEST_RESULTS, lastTests, testSlotOf } from "@/lib/core/test-call";
+import { formatDateTime } from "@/lib/format";
 import { CALL_STATUSES } from "@/lib/core/data";
 import { isMicro } from "@/lib/core/score";
 import { formatEUR } from "@/lib/format";
@@ -39,6 +41,9 @@ export function TargetingCard({ data, prospect: p }: { data: AppData; prospect: 
   const { score, offer, lines } = scoreOf(data, p);
   const blocked = p.call_status === "ne_plus_appeler";
   const risky = Boolean(p.mobile_perso) || isMicro(p);
+  const test = lastTests(data.interactions).get(p.id);
+  const hook = hookFor(data, p);
+  const slot = testSlotOf(p);
 
   return (
     <Card>
@@ -66,6 +71,36 @@ export function TargetingCard({ data, prospect: p }: { data: AppData; prospect: 
             </li>
           ))}
         </ul>
+
+        <div className="space-y-2 rounded-md border px-3 py-2.5">
+          <p className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[12px]">
+            <span className="flex items-center gap-1.5 font-medium">
+              <PhoneOutgoing className="size-3.5 text-muted-foreground" />
+              Test appel
+            </span>
+            {test ? (
+              <span className={cn("font-medium", test.failed ? "text-primary" : "text-muted-foreground")}>
+                {TEST_RESULTS.find((r) => r.key === test.result)?.label} · {formatDateTime(test.at)}
+              </span>
+            ) : (
+              <span className="text-muted-foreground">pas encore fait{slot ? ` · ${slot.label}` : ""}</span>
+            )}
+          </p>
+          {hook?.fromTest && (
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(hook.text);
+                toast.success("Accroche copiée");
+              }}
+              className="group flex w-full items-start gap-2 text-left text-[13px] leading-snug"
+              title="Copier l'accroche"
+            >
+              <span className="flex-1">« {hook.text} »</span>
+              <Copy className="mt-0.5 size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
+            </button>
+          )}
+        </div>
 
         {risky && (
           <div className="flex gap-2.5 rounded-md border border-amber-500/30 bg-amber-500/5 px-3 py-2.5 text-[12px]">

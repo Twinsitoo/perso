@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Ban, Mail, MoreHorizontal, Pencil, Phone, RotateCcw, Trash2 } from "lucide-react";
+import { Ban, Mail, MoreHorizontal, Pencil, Phone, PhoneOutgoing, RotateCcw, Trash2 } from "lucide-react";
 import { LinkedinIcon as Linkedin } from "@/components/ui/linkedin-icon";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -27,6 +27,7 @@ import { deleteProspect, updateStage } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import type { Prospect, Stage } from "@/types/database";
 import { LostDialog } from "./lost-dialog";
+import { TestCallDialog } from "./test-call-dialog";
 
 function QuickLink({
   href,
@@ -63,6 +64,7 @@ function QuickLink({
 export function ProspectActions({ prospect, stages }: { prospect: Prospect; stages: Stage[] }) {
   const [lostOpen, setLostOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [testOpen, setTestOpen] = useState(false);
   const router = useRouter();
   const pending = false;
   const lostStage = stages.find((s) => s.type === "lost");
@@ -81,6 +83,12 @@ export function ProspectActions({ prospect, stages }: { prospect: Prospect; stag
   return (
     <div className="flex flex-wrap items-center gap-2">
       <QuickLink href={prospect.phone ? `tel:${prospect.phone.replace(/\s/g, "")}` : null} icon={Phone} label="Appeler" />
+      {prospect.phone && (
+        <Button variant="outline" onClick={() => setTestOpen(true)}>
+          <PhoneOutgoing />
+          Test appel
+        </Button>
+      )}
       <QuickLink href={prospect.email ? `mailto:${prospect.email}` : null} icon={Mail} label="Email" />
       <QuickLink href={prospect.linkedin_url} icon={Linkedin} label="LinkedIn" external />
 
@@ -126,6 +134,8 @@ export function ProspectActions({ prospect, stages }: { prospect: Prospect; stag
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <TestCallDialog prospect={prospect} open={testOpen} onOpenChange={setTestOpen} />
 
       <LostDialog
         open={lostOpen}

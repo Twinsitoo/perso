@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { toast } from "sonner";
-import { CalendarCheck, Loader2, Mail, Phone, Plus, Trash2 } from "lucide-react";
+import { CalendarCheck, Loader2, Mail, Phone, PhoneOutgoing, Plus, Trash2 } from "lucide-react";
 import { LinkedinIcon as Linkedin } from "@/components/ui/linkedin-icon";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,12 +16,13 @@ import { addInteraction, deleteInteraction } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import type { Interaction, InteractionType } from "@/types/database";
 
-const ICONS = { call: Phone, email: Mail, linkedin: Linkedin, rdv: CalendarCheck } as const;
+const ICONS = { call: Phone, email: Mail, linkedin: Linkedin, rdv: CalendarCheck, test: PhoneOutgoing } as const;
 const COLORS = {
   call: "",
   email: "",
   linkedin: "",
   rdv: "",
+  test: "border-primary/40 text-primary",
 } as const;
 
 export function Interactions({ prospectId, interactions }: { prospectId: string; interactions: Interaction[] }) {
@@ -51,7 +52,7 @@ export function Interactions({ prospectId, interactions }: { prospectId: string;
             <div className="space-y-1.5">
               <Label htmlFor="type">Type</Label>
               <NativeSelect id="type" name="type" defaultValue="call">
-                {INTERACTION_TYPES.map((t) => (
+                {INTERACTION_TYPES.filter((t) => t.value !== "test").map((t) => (
                   <option key={t.value} value={t.value}>
                     {t.label}
                   </option>
