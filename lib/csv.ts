@@ -27,6 +27,7 @@ const COLUMNS: { field: keyof Prospect; labels: string[] }[] = [
   { field: "google_rating", labels: ["Note Google", "Rating"] },
   { field: "google_reviews", labels: ["Avis Google", "Nombre d'avis", "Avis", "Reviews"] },
   { field: "mobile_perso", labels: ["Mobile perso", "Mobile personnel"] },
+  { field: "video_url", labels: ["Vidéo démo", "Lien vidéo", "Loom"] },
 ];
 
 const normalize = (s: string) =>

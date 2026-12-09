@@ -65,6 +65,7 @@ Python n'est pas installé. Pour les scripts ponctuels, utilise node.
 - `lib/server/fullenrich.ts` : mobile du gérant en dernier recours. Payant et facultatif.
 - `components/agent/call-list.tsx` (liste d'appels), `call-session.tsx` (mode appel plein écran : script, objections, résultats 1 à 7, compteur du jour) et `focus-modes.tsx` (coque plein écran, validation express des emails).
 - Colonnes de ciblage (phase 1) : `address`, `mobile_perso`, `legal_form`, `google_rating`, `google_reviews`, `google_place_id`, `establishments`, `headcount`, `revenue`, `call_status`, `call_attempts`. Si la migration n'est pas passée, `lib/server/data.ts` retombe sur les anciennes colonnes (ces champs ne sont alors pas sauvegardés côté serveur).
+- Si une colonne manque dans Supabase (migration pas encore passée), `upsertProspects` la retire et réessaie : le reste est enregistré.
 - `supabase/schema.sql` : schéma de la base. Toute nouvelle colonne doit y être ajoutée, puis exécutée par Rony dans l'éditeur SQL de Supabase.
 
 ## Données
@@ -113,7 +114,7 @@ Tables : `call_log` (journal d'appels, ajout seul : un trigger refuse modificati
 - [x] Phase 1 : fiches prospects et ciblage (score `lib/core/score.ts`, liste « ne plus appeler » + doublons `lib/core/dnc.ts`, import Google Maps `/api/places` + `components/prospects/places-import.tsx`, fiche `targeting-card.tsx`)
 - [x] Phase 2 : test appel (`lib/core/test-call.ts` : résultats, accroche générée, créneaux par secteur ; interaction de type `test` ; `test-call-dialog.tsx`, panneau `test-now-panel.tsx` sur /prospects ; `hookFor` dans `queues.ts`)
 - [x] Phase 3 : mode session d'appels (`components/agent/call-session.tsx` ; 7 résultats et règles dans `lib/core/calls.ts` + `logCall` du store ; scripts et objections `lib/core/scripts.ts`, modifiables dans Paramètres ; journal `call_log` en ajout seul via `/api/call-log`, migration `2026-12-09-phase3-journal-appels.sql`)
-- [ ] Phase 4 : relances email
+- [x] Phase 4 : relances email (« envoyez un mail » → brouillon immédiat `lib/core/followup.ts` puis réécrit par Plume `/api/agent/relance` ; relances téléphone J+2, J+5 puis froid via `mailChain` dans `logCall` ; lien vidéo `video_url` + migration `2026-12-09-phase4-video.sql` ; mailto si Gmail absent ; 10 emails max par envoi groupé)
 - [ ] Phase 5 : brief RDV
 - [ ] Phase 6 : conformité
 - [ ] Phase 7 : statistiques

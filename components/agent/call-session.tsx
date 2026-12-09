@@ -15,7 +15,9 @@ import { SECTOR_SHORT, isMicro, targetSectorOf } from "@/lib/core/score";
 import { objectionsOf, renderObjection, renderScript } from "@/lib/core/scripts";
 import { TEST_RESULTS, lastTests } from "@/lib/core/test-call";
 import { addBusinessDaysYMD, formatDate, formatTime, isoToParisLocal, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
-import { logCall, setDailyCallGoal, type AppData } from "@/lib/store";
+import { agentSettings, logCall, setDailyCallGoal, type AppData } from "@/lib/store";
+import { personalizeFollowUp } from "@/lib/agent/client";
+import { useAgentStatus } from "./use-agent-status";
 import { cn } from "@/lib/utils";
 import type { Prospect } from "@/types/database";
 
@@ -66,6 +68,8 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
   const [when, setWhen] = useState("");
   const [email, setEmail] = useState("");
   const [need, setNeed] = useState("");
+  const [problem, setProblem] = useState("");
+  const status = useAgentStatus();
   const [note, setNote] = useState("");
   const [objection, setObjection] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -100,11 +104,19 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
       note,
       objection,
       email: outcome === "envoyez_mail" ? email : null,
+      problem: outcome === "envoyez_mail" ? problem.trim() || null : null,
       meeting: outcome === "rdv" && at ? { at, email: email.trim() || null, need: need.trim() || null } : null,
     });
     if (!res.ok) return toast.error(res.error);
     if (res.value.cold) toast(`${p.company} : ${MAX_NO_ANSWER} appels sans réponse, passé en « froid »`);
-    if (outcome === "rdv") toast.success(`RDV pris avec ${p.company} 🎯`);
+    if (outcome === "rdv") toast.success(`RDV pris avec ${p.company}`);
+    if (outcome === "envoyez_mail" && res.value.draftId) {
+      const company = p.company;
+      const draftId = res.value.draftId;
+      toast.success(`Email de suivi pour ${company} prêt dans Emails · rappel prévu à J+2`);
+      // Plume personnalise le brouillon en arrière-plan (jamais envoyé sans relecture)
+      if (status?.ai) void personalizeFollowUp(draftId, problem.trim() || note.trim() || null, agentSettings(data.settings)).catch(() => null);
+    }
     setTally((t) => ({ ...t, [outcome]: (t[outcome] ?? 0) + 1 }));
     next();
   }
@@ -118,6 +130,7 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
     if (outcome === "rdv") setWhen(`${addBusinessDaysYMD(todayYMD(), 2)}T10:00`);
     setEmail(p.email ?? "");
     setNeed("");
+    setProblem(note);
     setPending(outcome);
   }
 
@@ -356,6 +369,12 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
                   <label className="block space-y-1">
                     <span className="text-[12px] font-medium">Email du contact</span>
                     <Input type="email" autoFocus={pending === "envoyez_mail"} value={email} onChange={(e) => setEmail(e.target.value)} placeholder="prenom@entreprise.fr" />
+                  </label>
+                )}
+                {pending === "envoyez_mail" && (
+                  <label className="block space-y-1">
+                    <span className="text-[12px] font-medium">Problème évoqué (repris dans l&apos;email)</span>
+                    <Input value={problem} onChange={(e) => setProblem(e.target.value)} placeholder="Appels manqués le midi, devis non relancés…" />
                   </label>
                 )}
                 {pending === "rdv" && (

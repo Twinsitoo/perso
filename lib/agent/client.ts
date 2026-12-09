@@ -3,7 +3,8 @@
 import { blockedIds, prospectToCompany } from "@/lib/agent/queues";
 import type { AgentSettings, Company, EmailDraft, SearchResponse } from "@/lib/agent/types";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
-import { addCompaniesAsProspects, addDrafts, applyEnrichment, getData, markDraftSent } from "@/lib/store";
+import { addCompaniesAsProspects, addDrafts, applyEnrichment, getData, markDraftSent, updateDraft } from "@/lib/store";
+import { twoSlots } from "@/lib/core/followup";
 import type { Prospect } from "@/types/database";
 import type { PlaceResult } from "@/lib/core/data";
 
@@ -35,8 +36,11 @@ export async function fetchStatus(): Promise<AgentStatus> {
 /** Texte final envoyé : corps rédigé + signature + mention de désinscription (RGPD). */
 export function composeEmail(body: string, agent: AgentSettings) {
   const signature = agent.signature.trim() || ["Cordialement,", agent.sender_name.trim()].filter(Boolean).join("\n");
-  return `${body.trim()}\n\n${signature}\n\n—\nVous ne souhaitez plus recevoir de message de ma part ? Répondez simplement « STOP ».`;
+  return `${body.trim()}\n\n${signature}\n\n—\n${UNSUBSCRIBE_LINE}`;
 }
+
+/** Ligne de désinscription présente dans chaque email (RGPD). */
+export const UNSUBSCRIBE_LINE = "Vous ne souhaitez plus recevoir de message de ma part ? Répondez simplement « STOP ».";
 
 /** Agent Emails : rédige les brouillons (par lots de 10). Renvoie le nombre de brouillons créés. */
 export async function draftFor(prospects: Prospect[], agent: AgentSettings): Promise<number> {
@@ -133,4 +137,34 @@ export async function prospectAuto(
     .slice(0, count);
   const result = addCompaniesAsProspects(best);
   return { added: result.ok ? best.slice(0, result.value.count) : [], sector: s.label };
+}
+
+/**
+ * Plume réécrit l'email de suivi d'un « envoyez-moi un mail » (IA). Le brouillon n'est remplacé
+ * que s'il n'a pas été modifié ni envoyé entre-temps. Rien n'est envoyé : Rony relit toujours.
+ */
+export async function personalizeFollowUp(draftId: string, problem: string | null, agent: AgentSettings) {
+  const data = getData();
+  const draft = data?.drafts.find((x) => x.id === draftId && x.status === "draft");
+  const p = draft && data?.prospects.find((x) => x.id === draft.prospect_id);
+  if (!draft || !p) return false;
+  const email = await postJSON<{ subject: string; body: string }>(
+    "/api/agent/relance",
+    {
+      company: p.company,
+      contact_name: p.contact_name,
+      sector: p.sector,
+      city: p.city,
+      problem,
+      video_url: p.video_url ?? null,
+      slots: twoSlots(),
+      sender_name: agent.sender_name,
+      draft: draft.body,
+    },
+    agent.access_code,
+  );
+  const now = getData()?.drafts.find((x) => x.id === draftId);
+  if (!now || now.status !== "draft" || now.body !== draft.body || now.subject !== draft.subject) return false;
+  updateDraft(draftId, { subject: email.subject, body: email.body });
+  return true;
 }

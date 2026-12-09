@@ -89,6 +89,8 @@ export type Prospect = {
   revenue?: number | null;
   call_status?: CallStatus | null;
   call_attempts?: number | null;
+  /** Lien de la vidéo démo (Loom…) envoyée dans l'email de suivi. */
+  video_url?: string | null;
   created_at: string;
   updated_at: string;
 };

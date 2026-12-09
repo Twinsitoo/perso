@@ -49,14 +49,13 @@ const PROSPECT_COLS = [
   "source", "stage", "estimated_amount", "priority", "next_follow_up", "next_call_at", "needs", "lost_reason", "signed_at",
   "is_demo", "siren", "created_at", "updated_at",
 ] as const;
-/** Colonnes ajoutées en phase 1 (supabase/migrations/2026-12-09-phase1-ciblage.sql). */
-const PROSPECT_COLS_V2 = [
-  ...PROSPECT_COLS,
+/** Colonnes ajoutées depuis (migrations supabase/migrations/2026-12-09-*.sql). */
+const PROSPECT_COLS_NEW = [
   "address", "mobile_perso", "legal_form", "google_rating", "google_reviews", "google_place_id", "establishments",
-  "headcount", "revenue", "call_status", "call_attempts",
+  "headcount", "revenue", "call_status", "call_attempts", "video_url",
 ] as const;
-/** Passe à false si la base n'a pas encore les colonnes de la phase 1 : on enregistre alors sans elles. */
-let hasV2Columns = true;
+/** Colonnes absentes de la base (migration pas encore exécutée) : on enregistre sans elles, le reste passe. */
+const missingCols = new Set<string>();
 const INTERACTION_COLS = ["id", "user_id", "prospect_id", "type", "occurred_at", "notes", "created_at"] as const;
 const DRAFT_COLS = ["id", "prospect_id", "to_email", "subject", "body", "status", "created_at", "sent_at"] as const;
 
@@ -64,19 +63,27 @@ function draftToRow({ to, ...d }: EmailDraft) {
   return pick({ ...d, to_email: to }, DRAFT_COLS);
 }
 
-function prospectToRow(p: Prospect, cols: readonly string[] = hasV2Columns ? PROSPECT_COLS_V2 : PROSPECT_COLS) {
+function prospectCols(): string[] {
+  return [...PROSPECT_COLS, ...PROSPECT_COLS_NEW.filter((c) => !missingCols.has(c))];
+}
+
+function prospectToRow(p: Prospect, cols: readonly string[] = prospectCols()) {
   return pick({ ...p, estimated_amount: Number(p.estimated_amount) || 0, is_demo: Boolean(p.is_demo) }, cols);
 }
 
 async function upsertProspects(list: Prospect[]) {
-  try {
-    await upsert("prospects", list.map((p) => prospectToRow(p)));
-  } catch (e) {
-    if (!(e instanceof MissingColumnError) || !hasV2Columns) throw e;
-    // Migration pas encore exécutée dans Supabase : on garde l'essentiel, les infos de ciblage restent dans le navigateur
-    console.error("supabase : colonnes de la phase 1 absentes, exécute supabase/migrations/2026-12-09-phase1-ciblage.sql");
-    hasV2Columns = false;
-    await upsert("prospects", list.map((p) => prospectToRow(p, PROSPECT_COLS)));
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await upsert("prospects", list.map((p) => prospectToRow(p)));
+    } catch (e) {
+      if (!(e instanceof MissingColumnError) || attempt > PROSPECT_COLS_NEW.length) throw e;
+      // « Could not find the 'video_url' column » : on retire juste cette colonne ; sinon toutes les nouvelles
+      const col = /'([a-z_]+)' column/.exec(e.message)?.[1];
+      const known = PROSPECT_COLS_NEW.find((c) => c === col);
+      if (known) missingCols.add(known);
+      else PROSPECT_COLS_NEW.forEach((c) => missingCols.add(c));
+      console.error(`supabase : colonne ${col ?? "récente"} absente de prospects, exécute les migrations de supabase/migrations`);
+    }
   }
 }
 

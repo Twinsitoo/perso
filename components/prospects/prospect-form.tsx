@@ -123,6 +123,9 @@ export function ProspectForm({ prospect, settings }: { prospect?: Prospect; sett
               <Field label="Site web" name="website" error={fe.website}>
                 <Input id="website" name="website" defaultValue={p?.website ?? ""} placeholder="exemple.fr" />
               </Field>
+              <Field label="Lien vidéo démo (Loom)" name="video_url" error={fe.video_url} className="sm:col-span-2">
+                <Input id="video_url" name="video_url" defaultValue={p?.video_url ?? ""} placeholder="loom.com/share/…" />
+              </Field>
             </CardContent>
           </Card>
 

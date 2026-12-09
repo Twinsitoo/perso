@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ArrowUpRight, Check, CheckCheck, Zap, Copy, Inbox, Loader2, Mail, PenLine, Send, Sparkles, Trash2, TriangleAlert, UserRound } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -193,7 +193,11 @@ export function EmailsView({ data }: { data: AppData }) {
                 />
                 Tout
               </label>
-              <Button size="sm" disabled={!status?.mail || !chosen.length || sending.size > 0} onClick={() => setConfirm(chosen)}>
+              <Button
+                size="sm"
+                disabled={!status?.mail || !chosen.length || sending.size > 0}
+                onClick={() => (chosen.length > MAX_BATCH ? toast.error(`${MAX_BATCH} emails maximum à la fois : pas d'envoi de masse.`) : setConfirm(chosen))}
+              >
                 {sending.size > 0 ? <Loader2 className="animate-spin" /> : <Send />}
                 Envoyer{chosen.length ? ` (${chosen.length})` : ""}
               </Button>
@@ -488,10 +492,22 @@ function DraftEditor({
             <Trash2 />
           </Button>
           <CopyAll text={`${subject}\n\n${composeBody(body, signature)}`} />
-          <Button variant="brand" disabled={!canSend || sending} onClick={() => (save(), onSend())}>
-            {sending ? <Loader2 className="animate-spin" /> : <Send />}
-            Envoyer
-          </Button>
+          {canSend ? (
+            <Button variant="brand" disabled={sending || !to.trim()} onClick={() => (save(), onSend())}>
+              {sending ? <Loader2 className="animate-spin" /> : <Send />}
+              Envoyer
+            </Button>
+          ) : (
+            <a
+              href={`mailto:${to.trim().replace(/[?&#\s]/g, "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(composeBody(body, signature))}`}
+              onClick={save}
+              className={buttonVariants({ variant: "brand" })}
+              title="Ouvre l'email prêt dans ta messagerie (Gmail n'est pas branché sur l'app)"
+            >
+              <Send />
+              Ouvrir dans ma messagerie
+            </a>
+          )}
         </div>
       </div>
 
@@ -548,9 +564,13 @@ function DraftEditor({
   );
 }
 
+/** Même texte que celui envoyé par Gmail (la « signature » reçue contient déjà la ligne de désinscription). */
 function composeBody(body: string, signature: string) {
   return `${body.trim()}\n\n${signature}`;
 }
+
+/** Envois groupés plafonnés : jamais d'envoi de masse. */
+const MAX_BATCH = 10;
 
 function SentView({ draft, company }: { draft: EmailDraft; company: string }) {
   return (

@@ -66,12 +66,11 @@ export function callTiming(sector: string | null | undefined, d = new Date()) {
 }
 
 /** Prochain essai après « pas décroché » : jour ouvré suivant, à une autre heure que celle d'aujourd'hui. */
-export function nextRetry(p: Pick<Prospect, "sector">, attempts: number, d = new Date()): string {
+export function nextRetry(p: Pick<Prospect, "sector">, attempts: number, d = new Date(), day = addBusinessDaysYMD(todayYMD(), 1)): string {
   const slots = RETRY_SLOTS[targetSectorOf(p.sector) ?? "autre"];
   const nowH = Math.floor(parisNow(d).minutes / 60);
   let slot = slots[attempts % slots.length];
   for (let i = 0; i < slots.length && Math.abs(Number(slot.slice(0, 2)) - nowH) < 2; i++) slot = slots[(attempts + i + 1) % slots.length];
-  const day = addBusinessDaysYMD(todayYMD(), 1);
   return parisLocalToISO(`${day}T${slot}`) ?? new Date(d.getTime() + 86_400_000).toISOString();
 }
 
@@ -118,6 +117,8 @@ export type CallResultInput = {
   note?: string | null;
   objection?: string | null;
   email?: string | null;
+  /** Problème évoqué au téléphone (repris dans l'email de suivi). */
+  problem?: string | null;
   meeting?: MeetingInfo | null;
 };
 

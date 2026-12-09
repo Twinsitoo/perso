@@ -20,11 +20,12 @@ import {
 import { buildDemoData } from "@/lib/demo-data";
 import { prospectSchema, type ProspectInput } from "@/lib/validation";
 import type { AgentSettings, Company, EmailDraft, TeamPlan, TeamTask } from "@/lib/agent/types";
-import { addBusinessDaysYMD, todayYMD } from "@/lib/format";
+import { addBusinessDaysYMD, todayYMD, toYMD } from "@/lib/format";
 import type { CallStatus, Interaction, InteractionType, Objection, Prospect, ScoringWeights, Settings, Stage } from "@/types/database";
 import { blocklistOf, duplicateIndex, isBlocked } from "@/lib/core/dnc";
 import { testNotes, type TestResult } from "@/lib/core/test-call";
 import { callNotes, nextRetry, statusFor, type CallResultInput } from "@/lib/core/calls";
+import { followUpTemplate, mailChain } from "@/lib/core/followup";
 import { appendCallLog, notifyLocalChange, onRemoteData, registerReader, type CallLogEntry } from "@/lib/sync";
 
 export { AGENT_SOURCE, agentSettings, type AppData } from "@/lib/core/data";
@@ -462,7 +463,8 @@ export function markDraftSent(id: string) {
         ...p,
         email: p.email ?? draft.to,
         stage: p.stage === first ? contactedStage(d.settings.stages) : p.stage,
-        next_follow_up: followUp,
+        // email de suivi d'un « envoyez un mail » : la relance téléphonique J+2 est déjà programmée
+        next_follow_up: p.call_status === "envoyez_mail" && p.next_follow_up ? p.next_follow_up : followUp,
       })),
     };
   });
@@ -487,9 +489,10 @@ export function logTest(prospectId: string, result: TestResult, opts: { at?: str
  * - RDV pris : RDV Google Meet (date, email, besoin principal) ;
  * - pas intéressé : perdu ; ne plus appeler : liste de blocage définitive.
  */
-export function logCall(prospectId: string, r: CallResultInput): Result<{ cold: boolean }> {
+export function logCall(prospectId: string, r: CallResultInput): Result<{ cold: boolean; draftId: string | null }> {
   if ((r.outcome === "rappeler" || r.outcome === "rdv") && !(r.at || r.meeting?.at)) return { ok: false, error: "Choisis une date." };
   let cold = false;
+  let draftId: string | null = null;
   let entry: CallLogEntry | null = null;
   update((d0) => {
     const today = todayYMD();
@@ -502,8 +505,19 @@ export function logCall(prospectId: string, r: CallResultInput): Result<{ cold: 
     const before = d.prospects.find((p) => p.id === prospectId);
     if (!before) return d0;
     const attempts = (before.call_attempts ?? 0) + (r.outcome === "pas_decroche" ? 1 : 0);
-    const status = statusFor(r.outcome, attempts);
+    // Relance après « envoyez un mail » : J+2, puis J+5, puis froid
+    const chain = r.outcome === "pas_decroche" || r.outcome === "barrage" ? mailChain(d.interactions, prospectId) : null;
+    const chainEnd = Boolean(chain && chain.followUps >= 1);
+    const status = chainEnd ? "froid" : statusFor(r.outcome, attempts);
     cold = status === "froid";
+    let drafts = d.drafts;
+    if (r.outcome === "envoyez_mail") {
+      const to = r.email?.trim() || before.email || "";
+      const mail = followUpTemplate(before, { problem: r.problem ?? r.note }, agentSettings(d.settings).sender_name);
+      const withDraft = addDraftsOp(d, [{ prospect_id: prospectId, to, ...mail }]);
+      drafts = withDraft.drafts;
+      draftId = drafts[0]?.id ?? null;
+    }
     const extra: Interaction[] = [];
     if (r.outcome === "rdv" && r.meeting) {
       extra.push({ ...newInteraction(prospectId, "rdv", ["RDV Google Meet", r.meeting.need ? `Besoin : ${r.meeting.need}` : null, r.meeting.email ? `Email : ${r.meeting.email}` : null].filter(Boolean).join(" — ")), occurred_at: r.meeting.at });
@@ -512,18 +526,22 @@ export function logCall(prospectId: string, r: CallResultInput): Result<{ cold: 
     const contacted = (p: Prospect) => (p.stage === first ? contactedStage(stages) : p.stage);
     return {
       ...d,
+      drafts,
       interactions: [newInteraction(prospectId, "call", callNotes(r)), ...extra, ...d.interactions],
       prospects: patchProspect(d, prospectId, (p) => {
         const base = { ...p, call_status: status, call_attempts: attempts, email: r.email?.trim() || r.meeting?.email?.trim() || p.email };
         switch (r.outcome) {
           case "pas_decroche":
-            return cold ? { ...base, next_call_at: null, next_follow_up: null } : { ...base, next_call_at: nextRetry(p, attempts), next_follow_up: null };
-          case "barrage":
-            return { ...base, next_call_at: r.at ?? nextRetry(p, attempts), next_follow_up: null };
+          case "barrage": {
+            if (cold) return { ...base, next_call_at: null, next_follow_up: null };
+            if (chain) return { ...base, next_call_at: nextRetry(p, attempts, new Date(), addBusinessDaysYMD(toYMD(chain.mailAt), 5)), next_follow_up: null };
+            if (r.outcome === "barrage") return { ...base, next_call_at: r.at ?? nextRetry(p, attempts), next_follow_up: null };
+            return { ...base, next_call_at: nextRetry(p, attempts), next_follow_up: null };
+          }
           case "rappeler":
             return { ...base, stage: contacted(p), next_call_at: r.at!, next_follow_up: null };
           case "envoyez_mail":
-            return { ...base, stage: contacted(p), next_call_at: null, next_follow_up: addBusinessDaysYMD(today, 3) };
+            return { ...base, stage: contacted(p), next_call_at: null, next_follow_up: addBusinessDaysYMD(today, 2) };
           case "rdv": {
             const need = r.meeting?.need?.trim();
             const needs = need
@@ -540,7 +558,7 @@ export function logCall(prospectId: string, r: CallResultInput): Result<{ cold: 
     };
   });
   if (entry) void appendCallLog(entry);
-  return { ok: true, value: { cold } };
+  return { ok: true, value: { cold, draftId } };
 }
 
 export function saveCallScripts(scripts: Partial<Record<string, string>>, objections: Objection[]): Result {

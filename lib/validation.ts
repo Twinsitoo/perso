@@ -58,6 +58,7 @@ export const prospectSchema = z.object({
   google_reviews: optionalNumber.optional(),
   establishments: optionalNumber.optional(),
   revenue: optionalNumber.optional(),
+  video_url: url.optional(),
   call_status: z.preprocess(emptyToNull, z.enum(CALL_STATUS_KEYS).nullable()).optional(),
 });
 

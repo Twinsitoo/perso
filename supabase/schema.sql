@@ -25,6 +25,7 @@ create table if not exists prospects (
   signed_at timestamptz,
   is_demo boolean not null default false,
   siren text,
+  video_url text,
   -- Phase 1 : ciblage
   address text,
   mobile_perso boolean,
