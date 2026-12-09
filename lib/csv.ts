@@ -9,7 +9,7 @@ const COLUMNS: { field: keyof Prospect; labels: string[] }[] = [
   { field: "job_title", labels: ["Poste", "Fonction", "Job title", "Titre"] },
   { field: "email", labels: ["Email", "E-mail", "Mail", "Courriel"] },
   { field: "phone", labels: ["Téléphone", "Telephone", "Tél", "Tel", "Phone", "Mobile"] },
-  { field: "linkedin_url", labels: ["LinkedIn", "Linkedin URL", "Profil LinkedIn"] },
+  { field: "linkedin_url", labels: ["LinkedIn", "Linkedin URL", "Profil LinkedIn", "LinkedIn du gérant", "LinkedIn dirigeant"] },
   { field: "website", labels: ["Site web", "Site", "Website", "URL"] },
   { field: "city", labels: ["Ville", "City"] },
   { field: "sector", labels: ["Secteur", "Industrie", "Industry", "Sector"] },

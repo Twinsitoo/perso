@@ -1,0 +1,75 @@
+"use client";
+
+import { Check, UserRound, X } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { managerFacts } from "@/lib/core/manager";
+import { standardOf } from "@/lib/core/data";
+import { cn } from "@/lib/utils";
+import type { Prospect } from "@/types/database";
+
+/** Pastille « Gérant 4/6 » : combien des 6 données du gérant on a. */
+export function ManagerBadge({ prospect, className }: { prospect: Prospect; className?: string }) {
+  const facts = managerFacts(prospect);
+  const have = facts.filter((f) => f.value).length;
+  const missing = facts.filter((f) => !f.value).map((f) => f.label.toLowerCase());
+  return (
+    <span
+      title={missing.length ? `Manque : ${missing.join(", ")}` : "Les 6 données du gérant sont là"}
+      className={cn(
+        "rounded border px-1.5 py-0.5 tabular-nums",
+        have === facts.length ? "border-emerald-500/40 text-emerald-500" : have >= 4 ? "text-foreground" : "border-amber-500/40 text-amber-500",
+        className,
+      )}
+    >
+      Gérant {have}/{facts.length}
+    </span>
+  );
+}
+
+/** Les 6 données du gérant, pour l'appeler en direct sans passer par le secrétariat. */
+export function ManagerFactsList({ prospect, compact = false }: { prospect: Prospect; compact?: boolean }) {
+  return (
+    <ul className={cn("grid gap-x-4 gap-y-1", compact ? "text-[12px] sm:grid-cols-2" : "text-[13px]")}>
+      {managerFacts(prospect).map((f) => (
+        <li key={f.key} className="flex min-w-0 items-center gap-2">
+          {f.value ? <Check className="size-3.5 shrink-0 text-emerald-500" /> : <X className="size-3.5 shrink-0 text-muted-foreground/60" />}
+          <span className="shrink-0 text-muted-foreground">{f.label}</span>
+          <span className="ml-auto min-w-0 truncate text-right font-medium" title={f.value ?? undefined}>
+            {f.value ? (
+              f.href ? (
+                <a href={f.href} target={f.href.startsWith("http") ? "_blank" : undefined} rel="noreferrer" className="text-primary hover:underline">
+                  {f.value}
+                </a>
+              ) : (
+                f.value
+              )
+            ) : (
+              <span className="font-normal text-muted-foreground">à trouver</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function ManagerCard({ prospect: p }: { prospect: Prospect }) {
+  const standard = standardOf(p);
+  return (
+    <Card>
+      <CardHeader className="flex items-start justify-between">
+        <CardTitle className="flex items-center gap-2">
+          <UserRound className="size-4 text-muted-foreground" />
+          Gérant
+        </CardTitle>
+        <ManagerBadge prospect={p} className="text-[11px] font-medium" />
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <ManagerFactsList prospect={p} />
+        <p className="text-[11px] text-muted-foreground">
+          {standard ? `Standard en secours : ${standard}. ` : ""}Lynx cherche ce qui manque (registre, site, LinkedIn) ; FullEnrich tente le portable pro en dernier recours.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}

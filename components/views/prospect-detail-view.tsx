@@ -8,6 +8,7 @@ import { Interactions } from "@/components/interactions/interactions";
 import { PriorityBadge, StageBadge } from "@/components/prospects/badges";
 import { ProspectActions } from "@/components/prospects/prospect-actions";
 import { TargetingCard } from "@/components/prospects/targeting-card";
+import { ManagerCard } from "@/components/prospects/manager-card";
 import { formatDate, formatDateTime, formatEUR, relativeDay, todayYMD } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { NotFoundProspect } from "./simple-views";
@@ -74,6 +75,7 @@ export function ProspectDetailView({ id }: { id: string }) {
 
             <div className="grid gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-1">
+                <ManagerCard prospect={p} />
                 <TargetingCard data={data} prospect={p} />
                 <Card>
                   <CardHeader>

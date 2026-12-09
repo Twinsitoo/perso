@@ -112,7 +112,7 @@ export function ProspectForm({ prospect, settings }: { prospect?: Prospect; sett
               <Field label="Téléphone" name="phone" error={fe.phone}>
                 <Input id="phone" name="phone" type="tel" defaultValue={p?.phone ?? ""} />
               </Field>
-              <Field label="LinkedIn" name="linkedin_url" error={fe.linkedin_url}>
+              <Field label="LinkedIn du gérant" name="linkedin_url" error={fe.linkedin_url}>
                 <Input
                   id="linkedin_url"
                   name="linkedin_url"

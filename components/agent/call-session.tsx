@@ -7,6 +7,8 @@ import { Check, Copy, Globe, Phone, SkipForward, TriangleAlert } from "lucide-re
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LinkedinIcon } from "@/components/ui/linkedin-icon";
+import { ManagerBadge } from "@/components/prospects/manager-card";
+import { PERSON_LINKEDIN } from "@/lib/core/data";
 import { Done, Overlay, isTyping, useKeys } from "./focus-modes";
 import { callQueue, scoreOf } from "@/lib/agent/queues";
 import { CALL_OUTCOMES, DEFAULT_DAILY_GOAL, MAX_NO_ANSWER, callTiming, dayCounters, nextRetry, type CallOutcome } from "@/lib/core/calls";
@@ -234,6 +236,7 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
                 </span>
                 <span className="rounded border px-1.5 py-0.5 text-muted-foreground tabular-nums">Score {sc.score}</span>
                 <span className="rounded border px-1.5 py-0.5 text-muted-foreground">{reasonOf(p)}</span>
+                <ManagerBadge prospect={p} />
               </div>
               <p className="text-2xl font-semibold tracking-tight">{p.company}</p>
               <p className="text-sm text-muted-foreground">
@@ -276,7 +279,7 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
               {p.linkedin_url && (
                 <a href={p.linkedin_url} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium hover:bg-accent">
                   <LinkedinIcon className="size-3.5" />
-                  LinkedIn
+                  {PERSON_LINKEDIN.test(p.linkedin_url) ? "LinkedIn du gérant" : "LinkedIn"}
                 </a>
               )}
               <Link href={`/prospects/${p.id}`} className="inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium hover:bg-accent">

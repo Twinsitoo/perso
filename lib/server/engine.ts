@@ -1,6 +1,6 @@
 import type { Prospect } from "@/types/database";
-import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
-import { agentAddedToday, callQueue, hoursMissing, directMissing, directNotFound, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
+import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, findManager, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
+import { agentAddedToday, callQueue, hoursMissing, directMissing, directNotFound, emailQueue, managerQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey, targetSectorKeys } from "@/lib/agent/sectors";
 import type { AgentKey, Company } from "@/lib/agent/types";
 import {
@@ -57,6 +57,8 @@ const LYNX_PARALLEL = 5;
 /** Marque, dans la mémoire de Lynx, les fiches dont il a déjà cherché les horaires. */
 const HOURS_TAG = "h:";
 const DIRECT_TAG = "d:";
+/** Marque les fiches dont Lynx a déjà cherché le gérant (nom complet + LinkedIn). */
+const MANAGER_TAG = "g:";
 /** Marque les fiches déjà envoyées à FullEnrich (payant : une seule fois par fiche). */
 const FULLENRICH_TAG = "f:";
 
@@ -164,6 +166,7 @@ function check(agent: EngineAgent, data: AppData, m: Memory, force = false): Che
       if (!force && m.done >= LIMITS.lynxPerDay) return { work: false, status: "idle", message: "Plafond du jour atteint" };
       if (missingContacts(data).some((p) => !m.tried.includes(p.id))) return { work: true };
       if (directMissing(data).some((p) => !m.tried.includes(DIRECT_TAG + p.id))) return { work: true };
+      if (managerQueue(data).some((p) => !m.tried.includes(MANAGER_TAG + p.id))) return { work: true };
       if (placesEnabled() && hoursMissing(data).some((p) => !m.tried.includes(HOURS_TAG + p.id))) return { work: true };
       if (fullEnrichEnabled() && (m.fe || ((m.feSent ?? 0) < fullEnrichPerDay() && fullEnrichCandidates(data, m).length))) return { work: true };
       return { work: false, status: "idle", message: "Toutes les fiches sont à jour" };
@@ -383,6 +386,42 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         current = (await loadData()) ?? current;
       }
 
+      // Puis le gérant lui-même (nom complet, fonction, profil LinkedIn) pour les fiches déjà en place
+      let managerTried = 0;
+      let managerFound = 0;
+      while (Date.now() - started < BUDGET_MS && (force || m.done < LIMITS.lynxPerDay)) {
+        const list = managerQueue(current)
+          .filter((p) => !m.tried.includes(MANAGER_TAG + p.id))
+          .slice(0, LYNX_PARALLEL);
+        if (!list.length) break;
+        m.tried.push(...list.map((p) => MANAGER_TAG + p.id));
+        m.done += list.length;
+        await saveMemory();
+        const results: { id: string; manager: Enrichment["manager"] }[] = [];
+        await Promise.all(
+          list.map(async (p) => {
+            try {
+              results.push({ id: p.id, manager: await findManager(prospectToCompany(p)) });
+            } catch (e) {
+              if (e instanceof Error && e.message === "no-result") results.push({ id: p.id, manager: null });
+              else {
+                console.error("lynx gérant", p.company, redactKeys(e instanceof Error ? e.message : String(e)));
+                m.tried = m.tried.filter((t) => t !== MANAGER_TAG + p.id); // panne : on réessaiera
+              }
+            }
+          }),
+        );
+        await saveMemory();
+        if (!results.length) throw new Error("Lynx n'a pas pu joindre l'IA, nouvel essai au prochain passage.");
+        managerTried += results.length;
+        managerFound += results.filter((r) => r.manager?.linkedin).length;
+        await mutate((d) => ({
+          data: results.reduce((acc, r) => applyEnrichmentOp(acc, r.id, { manager: r.manager }), d),
+          result: null,
+        }));
+        current = (await loadData()) ?? current;
+      }
+
       // Dernier recours payant : le mobile du gérant via FullEnrich (téléphone seulement, débité si trouvé)
       let feSent = 0;
       let feFound = 0;
@@ -451,6 +490,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
       const parts = [
         tried ? `Numéro + email trouvés pour ${found} sur ${tried}${setAside ? ` · ${setAside} écarté${setAside > 1 ? "s" : ""} (sans numéro ou sans email)` : ""}` : "",
         directTried ? `Contact direct du gérant trouvé pour ${directFound} sur ${directTried}` : "",
+        managerTried ? `LinkedIn du gérant trouvé pour ${managerFound} sur ${managerTried}` : "",
         feSent || feFound ? `FullEnrich : ${feFound} mobile${feFound > 1 ? "s" : ""} de gérant trouvé${feFound > 1 ? "s" : ""}${feSent ? ` (${feSent} demandé${feSent > 1 ? "s" : ""})` : ""}` : "",
         hoursChecked ? `Horaires vérifiés pour ${hoursChecked} : ${openSaturday} ouvert${openSaturday > 1 ? "s" : ""} le samedi` : "",
       ].filter(Boolean);

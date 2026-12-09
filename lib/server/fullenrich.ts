@@ -1,4 +1,5 @@
 import type { Prospect } from "@/types/database";
+import { PERSON_LINKEDIN } from "@/lib/core/data";
 
 /**
  * FullEnrich (https://fullenrich.com) : mobile du gérant, en dernier recours seulement.
@@ -41,11 +42,14 @@ export async function startPhoneLookup(list: Prospect[]): Promise<string> {
   const data = list.map((p) => {
     const [first, ...rest] = (p.contact_name ?? "").trim().split(/\s+/);
     const domain = domainOf(p.website);
+    // le profil LinkedIn du gérant améliore nettement le taux de mobiles trouvés
+    const linkedin = p.linkedin_url && PERSON_LINKEDIN.test(p.linkedin_url) ? p.linkedin_url : null;
     return {
       first_name: first,
       last_name: rest.join(" "),
       company_name: p.company,
       ...(domain ? { domain } : {}),
+      ...(linkedin ? { linkedin_url: linkedin } : {}),
       enrich_fields: ["contact.phones"],
       custom: { prospect_id: p.id },
     };

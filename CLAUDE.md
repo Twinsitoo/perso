@@ -75,7 +75,8 @@ Tables : `call_log` (journal d'appels, ajout seul : un trigger refuse modificati
 - Les **étapes du pipeline** sont configurables (`settings.stages`, de type open/won/lost). Le statut d'un prospect est `stage`.
 - Les infos supplémentaires d'un prospect sont aujourd'hui stockées sous forme de **lignes préfixées dans `needs`** :
   - « Accroche : », « Activité : », « Idée d'automatisation : » ;
-  - « Samedi : », « Contact direct : », « Standard : », « Email accueil : ».
+  - « Samedi : », « Contact direct : », « Standard : », « Email accueil : », « LinkedIn entreprise : ».
+- `linkedin_url` = profil LinkedIn du **gérant** (`linkedin.com/in/`). La page entreprise, si on l'avait, est déplacée dans la ligne « LinkedIn entreprise : ».
 - Les écritures serveur ne suppriment jamais de lignes. Les suppressions ne viennent que des diffs envoyés par le navigateur : « Tout effacer », « Restaurer », supprimer un prospect.
 
 ## Agents
@@ -85,6 +86,7 @@ Tables : `call_log` (journal d'appels, ajout seul : un trigger refuse modificati
 - **Lynx** :
   - coordonnées (Places, puis recherche web) ;
   - contact direct du gérant ;
+  - le gérant lui-même : nom complet, fonction, profil LinkedIn personnel (`findManager`, passe « g: » pour les fiches déjà en place). Les 6 données du gérant (prénom, nom, fonction, LinkedIn, ligne directe, email nominatif) sont dans `lib/core/manager.ts`, affichées par `components/prospects/manager-card.tsx` ;
   - horaires du samedi ;
   - FullEnrich en dernier recours.
 - **Plume** : rédige les emails, toujours relus par Rony avant envoi.

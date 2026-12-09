@@ -4,6 +4,7 @@ import type { AppData } from "@/lib/store";
 import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
 import { blocklistOf, isBlocked } from "@/lib/core/dnc";
+import { managerMissing } from "@/lib/core/manager";
 import { scoreProspect, weightsOf, type ScoreResult } from "@/lib/core/score";
 import { isTestTime, lastTests, testHook } from "@/lib/core/test-call";
 
@@ -86,6 +87,12 @@ export function callQueue(data: AppData): Prospect[] {
 function directRank(p: Prospect) {
   const d = hasDirectContact(p);
   return d === true ? 0 : d === null ? 1 : 2;
+}
+
+/** Prospects en cours, déjà passés par la recherche de contact direct, à qui il manque le nom complet ou le LinkedIn du gérant. */
+export function managerQueue(data: AppData): Prospect[] {
+  const open = openKeys(data);
+  return data.prospects.filter((p) => !p.is_demo && open.has(p.stage) && p.phone && hasDirectContact(p) !== null && managerMissing(p)).sort(byPriority);
 }
 
 /** Prospects en cours avec un numéro dont Lynx n'a pas encore cherché le contact direct du gérant. */

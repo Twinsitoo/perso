@@ -259,6 +259,15 @@ export function openOnSaturday(p: { needs: string | null }): boolean | null {
 
 /* ---------- Contact direct du dirigeant ---------- */
 
+/** Profil LinkedIn d'une personne (pas une page entreprise). */
+export const PERSON_LINKEDIN = /^https?:\/\/([a-z]+\.)?linkedin\.com\/in\/[^/?#\s]+/i;
+export const COMPANY_LINKEDIN = /^https?:\/\/([a-z]+\.)?linkedin\.com\/company\//i;
+export const COMPANY_LINKEDIN_PREFIX = "LinkedIn entreprise : ";
+
+/** Le gérant trouvé par Lynx (absent = pas cherché). */
+export type ManagerInfo = { name: string | null; role: string | null; linkedin: string | null };
+
+
 export const DIRECT_PREFIX = "Contact direct : ";
 export const STANDARD_PREFIX = "Standard : ";
 export const NO_DIRECT = "aucun trouvé, passer par le standard";
@@ -306,6 +315,8 @@ export function applyEnrichmentOp(
     saturday?: string | null;
     /** absent : pas cherché ; null : cherché sans résultat */
     direct?: DirectContact;
+    /** Gérant : nom, fonction, profil LinkedIn personnel. */
+    manager?: ManagerInfo | null;
   },
 ): AppData {
   return {
@@ -338,13 +349,31 @@ export function applyEnrichmentOp(
         needs = setLine(needs, DIRECT_PREFIX, label);
         if (found) priority = "haute";
       }
+      // LinkedIn de la fiche = profil du GÉRANT ; la page entreprise reste notée à part
+      let linkedin = p.linkedin_url ?? null;
+      const person = e.manager?.linkedin && PERSON_LINKEDIN.test(e.manager.linkedin) ? e.manager.linkedin : null;
+      const company = e.linkedin_url && COMPANY_LINKEDIN.test(e.linkedin_url) ? e.linkedin_url : null;
+      if (person && !(linkedin && PERSON_LINKEDIN.test(linkedin))) {
+        if (linkedin && COMPANY_LINKEDIN.test(linkedin)) needs = setLine(needs, COMPANY_LINKEDIN_PREFIX, linkedin);
+        linkedin = person;
+      }
+      if (company && linkedin !== company && !needs?.includes(COMPANY_LINKEDIN_PREFIX)) {
+        if (linkedin) needs = setLine(needs, COMPANY_LINKEDIN_PREFIX, company);
+        else linkedin = company;
+      }
+      // nom et fonction du gérant : complétés seulement s'ils manquent ou sont incomplets
+      const known = (p.contact_name ?? "").trim().split(/\s+/).filter(Boolean).length;
+      const name = e.manager?.name?.trim();
+      const contact_name = name && name.split(/\s+/).length >= 2 && known < 2 ? name : p.contact_name;
       return {
         ...p,
         website: p.website ?? e.website ?? null,
         phone,
         email,
         priority,
-        linkedin_url: p.linkedin_url ?? e.linkedin_url ?? null,
+        contact_name,
+        job_title: p.job_title || e.manager?.role?.trim() || null,
+        linkedin_url: linkedin,
         needs,
       };
     }),
