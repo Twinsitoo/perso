@@ -13,8 +13,9 @@ export const maxDuration = 300;
  */
 const STEPS: Record<string, EngineAgent[][]> = {
   // Scout ne tourne plus le matin (trop de prospects) : seulement l'agenda et le plan
-  scout: [["agenda", "chef"]],
-  lynx: [["coordonnees"]],
+  scout: [["agenda"]],
+  // Lynx ne tourne plus le matin : seulement quand tu le lances
+  lynx: [],
 };
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ step: string }> }) {

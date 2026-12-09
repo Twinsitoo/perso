@@ -147,6 +147,8 @@ function check(agent: EngineAgent, data: AppData, m: Memory, force = false): Che
   if (!s.autopilot && agent !== "agenda") return { work: false, status: "off", message: "Pilote automatique coupé" };
   if (s.autopilot_paused.includes(agent)) return { work: false, status: "paused", message: "En pause" };
   if (agent === "agenda") return { work: true };
+  // Les agents IA ne travaillent QUE quand tu les lances (« Lancer maintenant ») : jamais de passage automatique (crédits)
+  if (!force) return { work: false, status: "idle", message: "En attente : clique « Lancer maintenant » pour le démarrer" };
   if (!aiEnabled()) return { work: false, status: "blocked", message: "IA non configurée (ANTHROPIC_API_KEY)" };
   const today = todayYMD();
 

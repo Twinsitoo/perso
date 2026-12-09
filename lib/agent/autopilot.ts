@@ -204,7 +204,7 @@ async function refreshStatus() {
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
 /** Scout ne cherche que si tu l'as demandé (« Lancer maintenant »), jamais tout seul. */
-let scoutRequested = false;
+const requested = new Set<AutoAgent>();
 
 type Check = { work: true } | { work: false; message: string; blocked?: boolean };
 
@@ -218,6 +218,8 @@ function check(key: AutoAgent): Check {
   const m = mem();
 
   if (key === "agenda") return { work: true };
+  // Les agents IA ne travaillent QUE quand tu les lances : jamais tout seuls (crédits)
+  if (!requested.has(key)) return { work: false, message: "En attente : clique « Lancer maintenant » pour le démarrer" };
   if (!ai) return { work: false, message: "IA non configurée", blocked: true };
 
   switch (key) {
@@ -225,7 +227,6 @@ function check(key: AutoAgent): Check {
       return data.plan?.date === today ? { work: false, message: "Plan du jour établi" } : { work: true };
     case "prospection": {
       // Scout ne cherche plus tout seul : seulement via « Lancer maintenant »
-      if (!scoutRequested) return { work: false, message: "Recherche manuelle : clique « Lancer maintenant » pour trouver de nouveaux prospects" };
       const addedToday = agentAddedToday(data);
       if (addedToday >= agent.daily_leads) return { work: false, message: `Objectif du jour atteint (${addedToday})` };
       if (m.scoutRuns >= LIMITS.scoutRuns) return { work: false, message: "Assez de recherches pour aujourd'hui" };
@@ -270,7 +271,7 @@ async function perform(key: AutoAgent): Promise<{ text: string; more: boolean }>
       const sector = hint && keys.includes(hint.sector) ? hint.sector : keys[m.sectorIndex % keys.length];
       m.sectorIndex++;
       m.scoutRuns++;
-      scoutRequested = false; // une recherche par clic
+      requested.delete("prospection"); // une recherche par clic
       saveMemory();
       setWorker("prospection", { message: "Fouille le registre…" });
       const { added, sector: label } = await prospectAuto(agent, { sector, count: Math.max(1, agent.daily_leads - addedToday) });
@@ -314,6 +315,7 @@ async function runWorker(key: AutoAgent) {
   setWorker(key, { status: "working", message: "Au travail…" });
   try {
     const { text, more } = await perform(key);
+    if (!more) requested.delete(key); // travail du clic terminé : il se rendort
     if (text) log(key, text, "success");
     setWorker(key, {
       status: "idle",
@@ -322,6 +324,7 @@ async function runWorker(key: AutoAgent) {
       nextAt: Date.now() + (more ? 5_000 : COOLDOWN[key]),
     });
   } catch (e) {
+    requested.delete(key); // en cas d'erreur, il ne réessaie pas tout seul
     const msg = e instanceof Error ? e.message : "Erreur inattendue";
     log(key, msg, "error");
     setWorker(key, { status: "error", message: msg, lastRun: new Date().toISOString(), nextAt: Date.now() + ERROR_BACKOFF });
@@ -494,7 +497,7 @@ export async function runNow(key?: AutoAgent): Promise<RunResult[]> {
     const results = await Promise.all(keys.map((k) => runOnServer(k, true)));
     return results.filter((r): r is RunResult => r !== null);
   }
-  if (keys.includes("prospection")) scoutRequested = true;
+  for (const k of keys) requested.add(k);
   const workers = { ...snapshot.workers };
   for (const k of keys) workers[k] = { ...workers[k], nextAt: 0 };
   emit({ workers });
