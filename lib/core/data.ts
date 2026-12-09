@@ -430,6 +430,20 @@ export function setAsideIncompleteOp(d: AppData, ids: string[]): { data: AppData
   return { data: { ...d, prospects }, count: targets.size };
 }
 
+/** Écarte (étape « Perdu », rien n'est supprimé) les fiches en cours choisies, avec un motif par fiche. */
+export function setAsideOp(d: AppData, reasons: Map<string, string>): { data: AppData; count: number } {
+  const lost = d.settings.stages.find((s) => s.type === "lost")?.key;
+  if (!lost || !reasons.size) return { data: d, count: 0 };
+  let prospects = d.prospects;
+  let count = 0;
+  for (const [id, reason] of reasons) {
+    if (!prospects.some((p) => p.id === id)) continue;
+    prospects = patchProspect({ ...d, prospects }, id, (p) => ({ ...p, stage: lost, lost_reason: reason, next_follow_up: null, next_call_at: null }));
+    count++;
+  }
+  return { data: { ...d, prospects }, count };
+}
+
 /**
  * Chrono : programme une relance pour chaque prospect en cours qui n'en a pas,
  * et nettoie l'agenda des prospects signés ou perdus.

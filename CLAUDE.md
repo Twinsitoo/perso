@@ -17,6 +17,8 @@ Interface **en français**, rapide pendant les appels : gros boutons, raccourcis
 - On ne supprime rien sans le demander.
 - Jamais de clé API dans le code.
 - On ne prospecte que des **professionnels**, sur leur ligne pro. Un « ne plus appeler » est définitif.
+- **Fiche morte = sans téléphone OU sans nom du gérant** (`lib/core/reach.ts`). Elle ne sort jamais dans les appels (`callQueue`), le tableau ne montre par défaut que les appelables, et « Les écarter » la passe en Perdu (rien n'est supprimé).
+- Scout ne cherche **jamais tout seul** : seulement sur « Lancer maintenant ».
 
 ## Stack
 

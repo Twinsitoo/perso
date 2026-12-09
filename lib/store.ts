@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { DEAD_MANAGER_REASON, DEAD_PHONE_REASON, isDead, reachOf } from "@/lib/core/reach";
 import { DEFAULT_SOURCES, DEFAULT_STAGES } from "@/lib/constants";
 import {
   addCompaniesOp,
@@ -15,6 +16,7 @@ import {
   nowISO,
   openStages,
   patchProspect,
+  setAsideOp,
   type AppData,
 } from "@/lib/core/data";
 import { buildDemoData } from "@/lib/demo-data";
@@ -222,6 +224,24 @@ export function deleteProspect(id: string) {
     interactions: d.interactions.filter((i) => i.prospect_id !== id),
     drafts: d.drafts.filter((x) => x.prospect_id !== id),
   }));
+}
+
+/** Fiches en cours « mortes » : sans numéro ou sans nom du gérant. */
+export function deadProspects(d: AppData): Prospect[] {
+  const open = new Set(d.settings.stages.filter((st) => st.type === "open").map((st) => st.key));
+  return d.prospects.filter((p) => open.has(p.stage) && isDead(p));
+}
+
+/** Écarte les fiches mortes en cours (étape « Perdu » avec le motif) : rien n'est supprimé, elles restent consultables. */
+export function setAsideDead(): Result<{ count: number }> {
+  let count = 0;
+  update((d) => {
+    const reasons = new Map(deadProspects(d).map((p) => [p.id, reachOf(p).phone ? DEAD_MANAGER_REASON : DEAD_PHONE_REASON]));
+    const r = setAsideOp(d, reasons);
+    count = r.count;
+    return r.data;
+  });
+  return count ? { ok: true, value: { count } } : { ok: false, error: "Aucune fiche morte en cours." };
 }
 
 export function importProspects(rows: Record<string, unknown>[]): Result<{ count: number; skipped: number }> {

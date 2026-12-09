@@ -13,14 +13,25 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { PRIORITIES, stageColor } from "@/lib/constants";
 import { exportProspectsCSV, parseProspectsCSV } from "@/lib/csv";
 import { formatDate, formatEUR, todayYMD } from "@/lib/format";
-import { importProspects } from "@/lib/store";
+import { importProspects, setAsideDead } from "@/lib/store";
+import { REACH_FILTERS, isDead, reachOf, reachScore, type ReachFilter } from "@/lib/core/reach";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import type { Prospect, Settings } from "@/types/database";
 import { PriorityBadge, StageBadge } from "./badges";
 
 const PAGE_SIZE = 50;
 
-type SortKey = "company" | "city" | "stage" | "estimated_amount" | "priority" | "next_follow_up" | "created_at";
+type SortKey = "reach" | "company" | "city" | "stage" | "estimated_amount" | "priority" | "next_follow_up" | "created_at";
 const PRIORITY_RANK = { haute: 0, moyenne: 1, basse: 2 } as const;
 type SortState = { key: SortKey; dir: "asc" | "desc" };
 
@@ -59,6 +70,9 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
   const [priority, setPriority] = useState("");
   const [source, setSource] = useState("");
   const [city, setCity] = useState("");
+  // par défaut : seulement les fiches appelables (un numéro ET le nom du gérant)
+  const [reach, setReach] = useState<ReachFilter>("ready");
+  const [confirmDead, setConfirmDead] = useState(false);
   const [sort, setSort] = useState<SortState>({ key: "created_at", dir: "desc" });
   const [importing, startImport] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -78,6 +92,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
 
   // la frappe reste fluide : le filtrage suit juste derrière
   const dq = useDeferredValue(q);
+  const reachTest = REACH_FILTERS.find((r) => r.key === reach)!.test;
   const rows = useMemo(() => {
     const needle = dq.trim().toLowerCase();
     const filtered = prospects.filter((p) => {
@@ -85,6 +100,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
       if (priority && p.priority !== priority) return false;
       if (source && p.source !== source) return false;
       if (city && p.city !== city) return false;
+      if (!reachTest(p)) return false;
       if (!needle) return true;
       return [p.company, p.contact_name, p.email, p.city, p.sector, p.needs]
         .filter(Boolean)
@@ -94,6 +110,10 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
     return filtered.sort((a, b) => {
       let av: string | number, bv: string | number;
       switch (sort.key) {
+        case "reach":
+          av = reachScore(a);
+          bv = reachScore(b);
+          break;
         case "estimated_amount":
           av = a.estimated_amount;
           bv = b.estimated_amount;
@@ -122,17 +142,22 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
       if (av > bv) return 1 * dir;
       return 0;
     });
-  }, [prospects, dq, stage, priority, source, city, sort, stageIndex, lostKeys]);
+  }, [prospects, dq, stage, priority, source, city, sort, stageIndex, lostKeys, reachTest]);
+  const reachCounts = useMemo(() => {
+    const open = prospects.filter((p) => !lostKeys.has(p.stage));
+    return new Map(REACH_FILTERS.map((r) => [r.key, open.filter(r.test).length]));
+  }, [prospects, lostKeys]);
+  const deadCount = useMemo(() => prospects.filter((p) => settings.stages.find((st) => st.key === p.stage)?.type === "open" && isDead(p)).length, [prospects, settings.stages]);
 
   // Pagination : 50 lignes à la fois ; on revient page 1 dès qu'un filtre ou le tri change
-  const sig = JSON.stringify([q, stage, priority, source, city, sort]);
+  const sig = JSON.stringify([q, stage, priority, source, city, sort, reach]);
   const [pageState, setPageState] = useState({ sig, page: 0 });
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const page = pageState.sig === sig ? Math.min(pageState.page, pages - 1) : 0;
   const visible = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const goTo = (n: number) => setPageState({ sig, page: Math.max(0, Math.min(pages - 1, n)) });
 
-  const hasFilters = q || stage || priority || source || city;
+  const hasFilters = q || stage || priority || source || city || reach !== "ready";
   const stageCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const p of prospects) m.set(p.stage, (m.get(p.stage) ?? 0) + 1);
@@ -229,7 +254,55 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
         })}
       </div>
 
+      {deadCount > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-3 text-[13px]">
+          <span>
+            <span className="font-semibold text-red-500">{deadCount} fiche{deadCount > 1 ? "s" : ""} morte{deadCount > 1 ? "s" : ""}</span> en cours : sans numéro ou sans nom du gérant. Elles ne
+            sortent jamais dans tes appels.
+          </span>
+          <div className="flex gap-2">
+            <Button variant="outline" size="sm" onClick={() => setReach("dead")}>
+              Les voir
+            </Button>
+            <Button variant="outline" size="sm" className="border-red-500/40 text-red-500 hover:bg-red-500/10" onClick={() => setConfirmDead(true)}>
+              Les écarter
+            </Button>
+          </div>
+        </div>
+      )}
+      <AlertDialog open={confirmDead} onOpenChange={setConfirmDead}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Écarter {deadCount} fiche{deadCount > 1 ? "s" : ""} morte{deadCount > 1 ? "s" : ""} ?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Elles passent en « Perdu » avec le motif « Pas de téléphone » ou « Pas de nom du gérant ». Rien n&apos;est supprimé : tu les retrouves dans l&apos;étape Perdu et tu peux les
+              remettre en cours si tu trouves le numéro.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Annuler</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const res = setAsideDead();
+                if (res.ok) toast.success(`${res.value.count} fiche${res.value.count > 1 ? "s" : ""} écartée${res.value.count > 1 ? "s" : ""}`);
+                else toast.error(res.error);
+                setReach("ready");
+              }}
+            >
+              Écarter
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <NativeSelect value={reach} onChange={(e) => setReach(e.target.value as ReachFilter)} className="col-span-2 sm:w-64" aria-label="Filtrer par moyens de contact">
+          {REACH_FILTERS.map((r) => (
+            <option key={r.key} value={r.key}>
+              {r.label} ({reachCounts.get(r.key) ?? 0})
+            </option>
+          ))}
+        </NativeSelect>
         <NativeSelect value={priority} onChange={(e) => setPriority(e.target.value)} className="sm:w-40" aria-label="Filtrer par priorité">
           <option value="">Toutes priorités</option>
           {PRIORITIES.map((p) => (
@@ -263,6 +336,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
               setPriority("");
               setSource("");
               setCity("");
+              setReach("ready");
             }}
           >
             <X />
@@ -281,7 +355,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
             <thead className="border-b bg-accent/50 text-[11px] tracking-wide text-muted-foreground uppercase">
               <tr>
                 <SortHeader sort={sort} onSort={toggleSort} k="company" className="pl-5">Entreprise</SortHeader>
-                <th className="px-3 py-3 text-left font-semibold">Contact</th>
+                <SortHeader sort={sort} onSort={toggleSort} k="reach">Joignable</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="city">Ville</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="stage">Étape</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="estimated_amount" className="text-right">Montant</SortHeader>
@@ -314,7 +388,8 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
                       </div>
                     </td>
                     <td className="px-3 py-3">
-                      <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      <ReachChips prospect={p} />
+                      <div className="mt-1.5 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                         <ContactIcon href={p.phone ? `tel:${p.phone.replace(/\s/g, "")}` : null} label={p.phone} tone="bg-amber-500/10 text-amber-600 dark:text-amber-400">
                           <Phone className="size-3.5" />
                         </ContactIcon>
@@ -404,6 +479,29 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
         Import CSV : colonnes reconnues : Entreprise (obligatoire), Contact, Poste, Email, Téléphone, LinkedIn, Site web, Ville, Secteur,
         Source, Étape, Montant estimé, Priorité, Prochaine relance, Besoins. Séparateur « , » ou « ; ».
       </p>
+    </div>
+  );
+}
+
+/** Les 4 moyens de joindre le gérant, en un coup d'œil : vert = on l'a, rouge = bloquant, gris = bonus manquant. */
+function ReachChips({ prospect }: { prospect: Prospect }) {
+  const r = reachOf(prospect);
+  const chip = (ok: boolean, label: string, blocking: boolean) => (
+    <span
+      className={cn(
+        "rounded px-1.5 py-0.5 text-[10px] font-semibold",
+        ok ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : blocking ? "bg-red-500/10 text-red-500 line-through" : "bg-muted text-muted-foreground/60",
+      )}
+    >
+      {label}
+    </span>
+  );
+  return (
+    <div className="flex flex-wrap items-center gap-1">
+      {chip(r.phone, "Tél", true)}
+      {chip(r.manager, "Gérant", true)}
+      {chip(r.email, "Email", false)}
+      {chip(r.linkedin, "LinkedIn", false)}
     </div>
   );
 }

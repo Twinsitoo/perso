@@ -5,6 +5,7 @@ import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
 import { blocklistOf, isBlocked } from "@/lib/core/dnc";
 import { managerMissing } from "@/lib/core/manager";
+import { isReady } from "@/lib/core/reach";
 import { scoreProspect, weightsOf, type ScoreResult } from "@/lib/core/score";
 import { isTestTime, lastTests, testHook } from "@/lib/core/test-call";
 
@@ -70,7 +71,8 @@ export function callQueue(data: AppData): Prospect[] {
   const blocked = blockedIds(data);
   const score = new Map(data.prospects.map((p) => [p.id, scoreOf(data, p).score]));
   return data.prospects
-    .filter((p) => open.has(p.stage) && p.phone && !done.has(p.id) && !blocked.has(p.id))
+    // fiche « morte » (sans numéro ou sans nom du gérant) : jamais dans les appels
+    .filter((p) => open.has(p.stage) && isReady(p) && !done.has(p.id) && !blocked.has(p.id))
     .filter((p) => {
       const callDue = p.next_call_at && toYMD(p.next_call_at) <= today;
       const followDue = p.next_follow_up && p.next_follow_up <= today;

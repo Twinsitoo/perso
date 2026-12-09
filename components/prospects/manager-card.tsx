@@ -1,6 +1,8 @@
 "use client";
 
-import { Check, UserRound, X } from "lucide-react";
+import Link from "next/link";
+import { Check, ExternalLink, Pencil, Search, TriangleAlert, UserRound, X } from "lucide-react";
+import { reachOf, searchLinks } from "@/lib/core/reach";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { managerFacts } from "@/lib/core/manager";
 import { standardOf } from "@/lib/core/data";
@@ -55,6 +57,8 @@ export function ManagerFactsList({ prospect, compact = false }: { prospect: Pros
 
 export function ManagerCard({ prospect: p }: { prospect: Prospect }) {
   const standard = standardOf(p);
+  const r = reachOf(p);
+  const dead = !r.phone || !r.manager;
   return (
     <Card>
       <CardHeader className="flex items-start justify-between">
@@ -65,7 +69,42 @@ export function ManagerCard({ prospect: p }: { prospect: Prospect }) {
         <ManagerBadge prospect={p} className="text-[11px] font-medium" />
       </CardHeader>
       <CardContent className="space-y-3">
+        {dead && (
+          <p className="flex gap-2 rounded-md border border-red-500/30 bg-red-500/5 px-3 py-2 text-[12px]">
+            <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-red-500" />
+            <span>
+              <span className="font-semibold text-red-500">Fiche morte</span> : {[!r.phone && "pas de numéro", !r.manager && "pas de nom du gérant"].filter(Boolean).join(" et ")}.
+              Elle ne sort pas dans tes appels tant que ce n&apos;est pas trouvé.
+            </span>
+          </p>
+        )}
         <ManagerFactsList prospect={p} />
+        <div className="space-y-1.5 border-t pt-3">
+          <p className="flex items-center justify-between gap-2 text-[12px] font-medium">
+            <span className="flex items-center gap-1.5">
+              <Search className="size-3.5 text-muted-foreground" />
+              Trouver le gérant et son numéro
+            </span>
+            <Link href={`/prospects/${p.id}/modifier`} className="inline-flex items-center gap-1 text-primary hover:underline">
+              <Pencil className="size-3" />
+              Compléter
+            </Link>
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {searchLinks(p).map((l) => (
+              <a
+                key={l.label}
+                href={l.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium hover:bg-accent"
+              >
+                {l.label}
+                <ExternalLink className="size-3 opacity-50" />
+              </a>
+            ))}
+          </div>
+        </div>
         <p className="text-[11px] text-muted-foreground">
           {standard ? `Standard en secours : ${standard}. ` : ""}Lynx cherche ce qui manque (registre, site, LinkedIn) ; FullEnrich tente le portable pro en dernier recours.
         </p>
