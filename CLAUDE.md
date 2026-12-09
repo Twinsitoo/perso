@@ -18,7 +18,9 @@ Interface **en français**, rapide pendant les appels : gros boutons, raccourcis
 - Jamais de clé API dans le code.
 - On ne prospecte que des **professionnels**, sur leur ligne pro. Un « ne plus appeler » est définitif.
 - **Fiche morte = sans téléphone OU sans nom du gérant** (`lib/core/reach.ts`). Elle ne sort jamais dans les appels (`callQueue`), le tableau ne montre par défaut que les appelables, et « Les écarter » la passe en Perdu (rien n'est supprimé).
-- Scout ne cherche **jamais tout seul** : seulement sur « Lancer maintenant ».
+- Les agents IA (Scout, Lynx, Plume, Atlas) ne travaillent **jamais tout seuls** : seulement sur « Lancer maintenant » / « Tout lancer » (crédits). Seul Chrono (agenda, sans IA) passe le matin.
+- **Gérant vérifié au registre** avant d'appeler (`lib/server/manager-check.ts`, route `/api/gerant/verifier`, gratuit, sans IA) : le mode appel vérifie la session au lancement ; si le gérant a changé, la fiche est corrigée (`lib/core/verify.ts`, l'ancien est gardé en ligne « Ancien gérant (plus en poste) : »). Bouton « Plus le gérant » en mode appel.
+- Thème : clair **blanc & orange** par défaut (`app/globals.css`), sombre en gris chaud.
 
 ## Stack
 

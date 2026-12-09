@@ -393,7 +393,7 @@ function ListItem({
 function EmptyList({ text }: { text: string }) {
   return (
     <div className="grid place-items-center gap-2 px-6 py-14 text-center">
-      <span className="grid size-12 place-items-center rounded-lg bg-primary/5 text-blue-500 dark:bg-blue-500/15">
+      <span className="grid size-12 place-items-center rounded-lg bg-primary/5 text-orange-500 dark:bg-orange-500/15">
         <Mail className="size-6" />
       </span>
       <p className="max-w-60 text-[13px] text-muted-foreground">{text}</p>
@@ -634,7 +634,7 @@ function QueuePane({
           {p.contact_name ?? "Dirigeant inconnu"}
         </div>
         <div className="flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-[13px]">
-          <Mail className="size-4 text-blue-500" />
+          <Mail className="size-4 text-orange-500" />
           <span className="truncate">{p.email}</span>
         </div>
       </div>
@@ -646,7 +646,7 @@ function QueuePane({
       )}
       {hook && (
         <div className="rounded-lg bg-primary/5 px-4 py-3 text-[13px]">
-          <p className="mb-0.5 text-[11px] font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">Accroche de Scout</p>
+          <p className="mb-0.5 text-[11px] font-semibold tracking-wide text-orange-700 uppercase dark:text-orange-300">Accroche de Scout</p>
           {hook}
         </div>
       )}

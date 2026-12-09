@@ -517,7 +517,7 @@ function PlanCard({ plan, isToday }: { plan: AppData["plan"]; isToday: boolean }
         <>
           <div className="px-5 pt-4">
             <div className={cn("relative rounded-lg bg-primary/5 px-4 py-3 text-[13px] leading-relaxed", !isToday && "opacity-70")}>
-              <span className="mb-1 block text-[11px] font-semibold tracking-wider text-blue-600 uppercase dark:text-blue-300">Briefing d&apos;Atlas</span>
+              <span className="mb-1 block text-[11px] font-semibold tracking-wider text-orange-600 uppercase dark:text-orange-300">Briefing d&apos;Atlas</span>
               {plan.briefing}
             </div>
           </div>
@@ -542,7 +542,7 @@ function TaskRow({ task, index, stale }: { task: TeamTask; index: number; stale:
       className={cn(
         " flex gap-3 rounded-lg border px-4 py-3 transition-colors",
         task.status === "done" && "bg-emerald-50/50 dark:bg-emerald-500/5",
-        task.status === "running" && "border-blue-300 bg-primary/5/60 dark:border-blue-500/40",
+        task.status === "running" && "border-orange-300 bg-primary/5/60 dark:border-orange-500/40",
         task.status === "error" && "border-red-200 bg-red-50/50 dark:border-red-500/30 dark:bg-red-500/10",
         stale && "opacity-60",
       )}
@@ -580,7 +580,7 @@ function TaskRow({ task, index, stale }: { task: TeamTask; index: number; stale:
           <StatusIcon
             className={cn(
               "mt-1 size-5",
-              task.status === "running" && "animate-spin text-blue-500",
+              task.status === "running" && "animate-spin text-orange-500",
               task.status === "done" && "text-emerald-500",
               task.status === "error" && "text-red-500",
               task.status === "todo" && "text-muted-foreground/40",
@@ -620,7 +620,7 @@ function AutopilotSwitch({ on, working }: { on: boolean; working: number }) {
 }
 
 const WORKER_LABEL: Record<WorkerState["status"], { label: string; cls: string }> = {
-  working: { label: "Au travail", cls: "bg-blue-500 text-white" },
+  working: { label: "Au travail", cls: "bg-orange-500 text-white" },
   idle: { label: "En veille", cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
   paused: { label: "En pause", cls: "bg-muted text-muted-foreground" },
   off: { label: "Coupé", cls: "bg-muted text-muted-foreground" },

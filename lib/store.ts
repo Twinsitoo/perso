@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { CHECK_PREFIX, applyManagerChecksOp, replaceManager, type ManagerCheckResult } from "@/lib/core/verify";
 import { DEAD_MANAGER_REASON, DEAD_PHONE_REASON, isDead, reachOf } from "@/lib/core/reach";
 import { DEFAULT_SOURCES, DEFAULT_STAGES } from "@/lib/constants";
 import {
@@ -224,6 +225,32 @@ export function deleteProspect(id: string) {
     interactions: d.interactions.filter((i) => i.prospect_id !== id),
     drafts: d.drafts.filter((x) => x.prospect_id !== id),
   }));
+}
+
+/** Résultats du registre : gérant confirmé, remplacé par le gérant actuel, ou entreprise fermée. */
+export function applyManagerChecks(results: ManagerCheckResult[]) {
+  let out = { ok: 0, changed: 0, closed: 0 };
+  update((d) => {
+    const r = applyManagerChecksOp(d, results, todayYMD());
+    out = { ok: r.ok, changed: r.changed, closed: r.closed };
+    return r.data;
+  });
+  return out;
+}
+
+/** Au téléphone : « ce n'est plus le gérant ». On garde une trace de l'ancien et on met le nouveau s'il est donné. */
+export function markNotManager(id: string, newName: string | null): Result<null> {
+  const p = getData()?.prospects.find((x) => x.id === id);
+  if (!p) return { ok: false, error: "Prospect introuvable." };
+  update((d) => ({
+    ...d,
+    prospects: patchProspect(d, id, (x) => {
+      const q = replaceManager(x, newName?.trim() ? { name: newName.trim(), role: null } : null);
+      const lines = (q.needs ?? "").split("\n").filter((l) => l && !l.startsWith(CHECK_PREFIX));
+      return { ...q, needs: [...lines, `${CHECK_PREFIX}change ${todayYMD()}`].join("\n") };
+    }),
+  }));
+  return { ok: true, value: null };
 }
 
 /** Fiches en cours « mortes » : sans numéro ou sans nom du gérant. */

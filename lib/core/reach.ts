@@ -1,5 +1,6 @@
 import type { Prospect } from "@/types/database";
 import { PERSON_LINKEDIN } from "./data";
+import { isClosed } from "./verify";
 
 /**
  * Joignabilité d'une fiche. Règle de Rony : sans téléphone OU sans nom du gérant, la fiche est « morte ».
@@ -19,14 +20,16 @@ export function reachOf(p: Prospect): Reach {
 
 /** Portable (06 / 07, ou +33 6 / +33 7) : en général le gérant en direct, pas le standard. */
 export function isMobile(phone: string | null | undefined): boolean {
-  const d = (phone ?? "").replace(/\D/g, "").replace(/^0033/, "33").replace(/^33/, "0");
-  return /^0[67]\d{8}$/.test(d);
+  let d = (phone ?? "").replace(/\D/g, "").replace(/^00/, "");
+  if (d.startsWith("33")) d = d.slice(2).replace(/^0/, ""); // +33 6…, +33 (0)6…
+  else d = d.replace(/^0/, "");
+  return /^[67]\d{8}$/.test(d);
 }
 
-/** Appelable : un numéro ET le nom du gérant. */
+/** Appelable : un numéro ET le nom du gérant, et l'entreprise n'est pas fermée au registre. */
 export function isReady(p: Prospect) {
   const r = reachOf(p);
-  return r.phone && r.manager;
+  return r.phone && r.manager && !isClosed(p);
 }
 
 /** Morte : pas de numéro ou pas de gérant. */

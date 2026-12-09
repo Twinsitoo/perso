@@ -1,10 +1,10 @@
 import { cn } from "@/lib/utils";
 
 const TONES = [
-  "bg-blue-500/12 text-blue-700 dark:text-blue-300",
-  "bg-slate-500/12 text-slate-700 dark:text-slate-200",
-  "bg-blue-400/10 text-blue-800 dark:text-blue-200",
-  "bg-zinc-500/12 text-zinc-700 dark:text-zinc-200",
+  "bg-orange-500/12 text-orange-700 dark:text-orange-300",
+  "bg-stone-500/12 text-stone-700 dark:text-stone-200",
+  "bg-amber-400/15 text-amber-800 dark:text-amber-200",
+  "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
 ];
 
 function hash(s: string) {

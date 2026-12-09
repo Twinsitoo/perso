@@ -28,6 +28,7 @@ import {
 import { cn } from "@/lib/utils";
 import type { Prospect, Settings } from "@/types/database";
 import { PriorityBadge, StageBadge } from "./badges";
+import { VerifyManagersButton } from "./verify-managers";
 
 const PAGE_SIZE = 50;
 
@@ -201,6 +202,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
           />
         </div>
         <div className="flex flex-wrap gap-2">
+          <VerifyManagersButton prospects={prospects.filter((p) => settings.stages.find((st) => st.key === p.stage)?.type === "open")} />
           <Button variant="outline" onClick={() => fileRef.current?.click()} disabled={importing}>
             {importing ? <Loader2 className="animate-spin" /> : <Upload />}
             Importer CSV

@@ -349,7 +349,7 @@ export function TodayCard({ stats }: { stats: DashboardStats }) {
               <TimelineItem
                 key={`f-${p.id}`}
                 href={`/prospects/${p.id}`}
-                dot={late ? "bg-red-500" : "bg-blue-500"}
+                dot={late ? "bg-red-500" : "bg-orange-500"}
                 time={late ? formatDate(p.next_follow_up).split(" ").slice(0, 2).join(" ") : "Auj."}
                 title={`Relancer ${p.company}`}
                 sub={late ? "En retard" : p.contact_name || undefined}

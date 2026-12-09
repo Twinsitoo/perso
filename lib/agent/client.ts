@@ -1,9 +1,10 @@
 "use client";
 
 import { blockedIds, prospectToCompany } from "@/lib/agent/queues";
+import type { ManagerCheckResult } from "@/lib/core/verify";
 import type { AgentSettings, Company, EmailDraft, SearchResponse } from "@/lib/agent/types";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
-import { addCompaniesAsProspects, addDrafts, applyEnrichment, getData, markDraftSent, updateDraft } from "@/lib/store";
+import { addCompaniesAsProspects, addDrafts, applyEnrichment, applyManagerChecks, getData, markDraftSent, updateDraft } from "@/lib/store";
 import { twoSlots } from "@/lib/core/followup";
 import type { Prospect } from "@/types/database";
 import type { PlaceResult } from "@/lib/core/data";
@@ -167,4 +168,23 @@ export async function personalizeFollowUp(draftId: string, problem: string | nul
   if (!now || now.status !== "draft" || now.body !== draft.body || now.subject !== draft.subject) return false;
   updateDraft(draftId, { subject: email.subject, body: email.body });
   return true;
+}
+
+/**
+ * Vérifie au registre officiel (gratuit, sans IA) que le gérant des fiches est toujours en poste,
+ * et corrige les fiches dont le gérant a changé. Par paquets de 20.
+ */
+export async function verifyManagers(list: Prospect[], agent: AgentSettings, onProgress?: (done: number) => void) {
+  const total = { ok: 0, changed: 0, closed: 0, unknown: 0 };
+  for (let i = 0; i < list.length; i += 20) {
+    const batch = list.slice(i, i + 20).map((p) => ({ id: p.id, siren: p.siren ?? null, company: p.company, city: p.city, contact_name: p.contact_name }));
+    const { results } = await postJSON<{ results: ManagerCheckResult[] }>("/api/gerant/verifier", { prospects: batch }, agent.access_code);
+    const r = applyManagerChecks(results);
+    total.ok += r.ok;
+    total.changed += r.changed;
+    total.closed += r.closed;
+    total.unknown += results.length - r.ok - r.changed - r.closed;
+    onProgress?.(Math.min(list.length, i + 20));
+  }
+  return total;
 }

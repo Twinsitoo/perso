@@ -1,24 +1,27 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Check, Copy, Globe, Phone, SkipForward, TriangleAlert } from "lucide-react";
+import { Check, Copy, Globe, Phone, SkipForward, TriangleAlert, UserX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LinkedinIcon } from "@/components/ui/linkedin-icon";
-import { ManagerBadge } from "@/components/prospects/manager-card";
+import { CheckLine, ManagerBadge } from "@/components/prospects/manager-card";
+import { verifySummary } from "@/components/prospects/verify-managers";
+import { needsCheck } from "@/lib/core/verify";
 import { PERSON_LINKEDIN } from "@/lib/core/data";
 import { Done, Overlay, isTyping, useKeys } from "./focus-modes";
 import { callQueue, scoreOf } from "@/lib/agent/queues";
+import { isMobile } from "@/lib/core/reach";
 import { CALL_OUTCOMES, DEFAULT_DAILY_GOAL, MAX_NO_ANSWER, callTiming, dayCounters, nextRetry, type CallOutcome } from "@/lib/core/calls";
 import { callStatusLabel } from "@/lib/core/data";
 import { SECTOR_SHORT, isMicro, targetSectorOf } from "@/lib/core/score";
 import { objectionsOf, renderObjection, renderScript } from "@/lib/core/scripts";
 import { TEST_RESULTS, lastTests } from "@/lib/core/test-call";
 import { addBusinessDaysYMD, formatDate, formatTime, isoToParisLocal, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
-import { agentSettings, logCall, setDailyCallGoal, type AppData } from "@/lib/store";
-import { personalizeFollowUp } from "@/lib/agent/client";
+import { agentSettings, logCall, markNotManager, setDailyCallGoal, type AppData } from "@/lib/store";
+import { personalizeFollowUp, verifyManagers } from "@/lib/agent/client";
 import { useAgentStatus } from "./use-agent-status";
 import { cn } from "@/lib/utils";
 import type { Prospect } from "@/types/database";
@@ -58,11 +61,11 @@ function Counter({ label, value, sub }: { label: string; value: number; sub?: Re
 }
 
 export function CallMode({ data, onClose }: { data: AppData; onClose: () => void }) {
-  // File figée au lancement : score décroissant, puis rappel programmé le plus ancien
+  // File figée au lancement : portables (06/07) d'abord, puis score décroissant, puis rappel programmé le plus ancien
   const [ids] = useState(() =>
     callQueue(data)
-      .map((p) => ({ p, s: scoreOf(data, p).score }))
-      .sort((a, b) => b.s - a.s || (a.p.next_call_at ?? "9").localeCompare(b.p.next_call_at ?? "9"))
+      .map((p) => ({ p, m: isMobile(p.phone) ? 1 : 0, s: scoreOf(data, p).score }))
+      .sort((a, b) => b.m - a.m || b.s - a.s || (a.p.next_call_at ?? "9").localeCompare(b.p.next_call_at ?? "9"))
       .map((x) => x.p.id),
   );
   const [index, setIndex] = useState(0);
@@ -77,7 +80,22 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
   const [copied, setCopied] = useState(false);
   const [tally, setTally] = useState<Partial<Record<CallOutcome, number>>>({});
   const [editGoal, setEditGoal] = useState(false);
+  const [notManager, setNotManager] = useState<string | null>(null);
   const noteRef = useRef<HTMLInputElement>(null);
+
+  // Avant d'appeler : vérifie au registre (gratuit) que les gérants de la session sont toujours en poste
+  useEffect(() => {
+    const today = todayYMD();
+    const todo = ids.map((id) => data.prospects.find((x) => x.id === id)).filter((x): x is Prospect => Boolean(x?.contact_name && needsCheck(x, today)));
+    if (!todo.length) return;
+    verifyManagers(todo, agentSettings(data.settings))
+      .then((r) => {
+        if (r.changed || r.closed) toast.warning(verifySummary(r));
+      })
+      .catch(() => null);
+    // une seule fois, au lancement de la session
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const byId = new Map(data.prospects.map((p) => [p.id, p]));
   const p = index < ids.length ? byId.get(ids[index]) : undefined;
@@ -91,6 +109,7 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
 
   function next() {
     setPending(null);
+    setNotManager(null);
     setCopied(false);
     setNote("");
     setObjection(null);
@@ -242,6 +261,7 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
               <p className="text-sm text-muted-foreground">
                 {[p.contact_name, p.job_title, p.city].filter(Boolean).join(" · ") || "Dirigeant non identifié"}
               </p>
+              <CheckLine prospect={p} compact />
               <p className="text-[12px] text-muted-foreground">
                 {callStatusLabel(p.call_status)}
                 {p.call_attempts ? ` · ${p.call_attempts} essai${p.call_attempts > 1 ? "s" : ""} sans réponse` : ""}
@@ -285,7 +305,38 @@ export function CallMode({ data, onClose }: { data: AppData; onClose: () => void
               <Link href={`/prospects/${p.id}`} className="inline-flex h-8 items-center rounded-md border px-3 text-xs font-medium hover:bg-accent">
                 Fiche
               </Link>
+              <button
+                type="button"
+                onClick={() => setNotManager((v) => (v === null ? "" : null))}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-amber-500/40 px-3 text-xs font-medium text-amber-600 hover:bg-amber-500/10 dark:text-amber-400"
+              >
+                <UserX className="size-3.5" />
+                Plus le gérant
+              </button>
             </div>
+            {notManager !== null && (
+              <form
+                className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-2.5"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const res = markNotManager(p.id, notManager);
+                  if (!res.ok) return toast.error(res.error);
+                  toast.success(notManager.trim() ? `Gérant mis à jour : ${notManager.trim()}` : "Ancien gérant retiré : la fiche attend le nom du nouveau");
+                  setNotManager(null);
+                }}
+              >
+                <Input
+                  autoFocus
+                  value={notManager}
+                  onChange={(e) => setNotManager(e.target.value)}
+                  placeholder="Nom du nouveau gérant (si on te l'a donné)"
+                  className="h-8 min-w-0 flex-1 text-xs"
+                />
+                <Button type="submit" size="sm">
+                  Enregistrer
+                </Button>
+              </form>
+            )}
 
             {test && (
               <p className="text-[12px] text-muted-foreground">

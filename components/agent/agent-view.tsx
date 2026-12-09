@@ -271,8 +271,8 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition-all",
                         on
-                          ? "bg-blue-500 text-white"
-                          : "bg-muted text-muted-foreground hover:bg-blue-100 hover:text-blue-700 dark:hover:bg-blue-500/20 dark:hover:text-blue-200",
+                          ? "bg-orange-500 text-white"
+                          : "bg-muted text-muted-foreground hover:bg-orange-100 hover:text-orange-700 dark:hover:bg-orange-500/20 dark:hover:text-orange-200",
                       )}
                     >
                       {on && <Check className="size-3" strokeWidth={3} />}
@@ -319,7 +319,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 variant="outline"
-                className="border-blue-200 text-blue-700 hover:bg-primary/5 dark:border-blue-500/30 dark:text-blue-200 dark:hover:bg-blue-500/10"
+                className="border-orange-200 text-orange-700 hover:bg-primary/5 dark:border-orange-500/30 dark:text-orange-200 dark:hover:bg-orange-500/10"
                 disabled={!result.ai_enabled || analysing || !companies.length}
                 onClick={analyse}
               >
@@ -328,7 +328,7 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
               </Button>
               <Button
                 variant="outline"
-                className="border-blue-200 text-blue-700 hover:bg-primary/5 dark:border-blue-500/30 dark:text-blue-200 dark:hover:bg-blue-500/10"
+                className="border-orange-200 text-orange-700 hover:bg-primary/5 dark:border-orange-500/30 dark:text-orange-200 dark:hover:bg-orange-500/10"
                 disabled={!result.ai_enabled || !chosen.length || enriching.size > 0}
                 onClick={() => enrich(chosen)}
               >
@@ -410,11 +410,11 @@ function ScoutIdle({ searching = false }: { searching?: boolean }) {
   return (
     <div className=" grid place-items-center gap-5 rounded-lg border border-dashed bg-card/60 px-6 py-14 text-center">
       <div className="relative grid size-32 place-items-center">
-        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-blue-400/30" />
-        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-blue-300/30 [animation-delay:1.2s]" />
-        <span className="absolute inset-3 rounded-full border-2 border-dashed border-blue-300/60 dark:border-blue-500/40" />
+        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-orange-400/30" />
+        <span className="animate-pulse-ring absolute inset-0 rounded-full bg-orange-300/30 [animation-delay:1.2s]" />
+        <span className="absolute inset-3 rounded-full border-2 border-dashed border-orange-300/60 dark:border-orange-500/40" />
         <span className={cn("absolute inset-3 rounded-full", searching ? "animate-spin" : "animate-spin-slow")}>
-          <span className="absolute top-0 left-1/2 size-2.5 -translate-x-1/2 rounded-full bg-blue-500" />
+          <span className="absolute top-0 left-1/2 size-2.5 -translate-x-1/2 rounded-full bg-orange-500" />
         </span>
         <span className="grid size-16 place-items-center rounded-lg bg-primary text-primary-foreground">
           <Radar className="size-8" />
@@ -463,7 +463,7 @@ function CopyButton({ text }: { text: string }) {
   return (
     <button
       type="button"
-      className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-blue-700 hover:bg-white dark:bg-white/10 dark:text-blue-200"
+      className="inline-flex items-center gap-1 rounded-full bg-white/70 px-2 py-0.5 text-[11px] font-semibold text-orange-700 hover:bg-white dark:bg-white/10 dark:text-orange-200"
       onClick={async () => {
         try {
           await navigator.clipboard.writeText(text);
@@ -570,10 +570,10 @@ function CompanyCard({
       {c.hook && (
         <div className="rounded-lg bg-primary/5 px-3 py-2.5">
           <div className="mb-1 flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">Accroche de Scout</span>
+            <span className="text-[11px] font-semibold tracking-wide text-orange-700 uppercase dark:text-orange-300">Accroche de Scout</span>
             <CopyButton text={c.hook} />
           </div>
-          <p className="text-[13px] text-blue-950 dark:text-blue-100">{c.hook}</p>
+          <p className="text-[13px] text-orange-950 dark:text-orange-100">{c.hook}</p>
         </div>
       )}
 
@@ -616,7 +616,7 @@ function CompanyCard({
 
       <div className="mt-auto flex items-center justify-end gap-2 border-t pt-3">
         {aiEnabled && !hasContacts && (
-          <Button variant="ghost" size="sm" className="text-blue-700 dark:text-blue-300" disabled={enriching} onClick={onEnrich}>
+          <Button variant="ghost" size="sm" className="text-orange-700 dark:text-orange-300" disabled={enriching} onClick={onEnrich}>
             {enriching ? <Loader2 className="animate-spin" /> : <ScanSearch />}
             {enriching ? "Lynx cherche…" : "Lynx : coordonnées"}
           </Button>

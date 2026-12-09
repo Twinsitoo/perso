@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Check, ExternalLink, Pencil, Search, TriangleAlert, UserRound, X } from "lucide-react";
+import { Check, ExternalLink, Pencil, Search, ShieldCheck, TriangleAlert, UserRound, X } from "lucide-react";
 import { reachOf, searchLinks } from "@/lib/core/reach";
+import { managerCheckOf, oldManagerOf } from "@/lib/core/verify";
+import { formatDate } from "@/lib/format";
+import { VerifyManagersButton } from "./verify-managers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { managerFacts } from "@/lib/core/manager";
 import { standardOf } from "@/lib/core/data";
@@ -55,6 +58,33 @@ export function ManagerFactsList({ prospect, compact = false }: { prospect: Pros
   );
 }
 
+/** Où en est la vérification du gérant au registre officiel. */
+export function CheckLine({ prospect: p, compact = false }: { prospect: Prospect; compact?: boolean }) {
+  const c = managerCheckOf(p);
+  const old = oldManagerOf(p);
+  const tone =
+    c?.status === "ok" ? "text-emerald-600 dark:text-emerald-400" : c?.status === "change" ? "text-amber-600 dark:text-amber-400" : c?.status === "ferme" ? "text-red-500" : "text-muted-foreground";
+  const text =
+    c?.status === "ok"
+      ? `Gérant confirmé au registre le ${formatDate(c.date)}`
+      : c?.status === "change"
+        ? `Gérant corrigé le ${formatDate(c.date)} : l'ancien n'est plus en poste`
+        : c?.status === "ferme"
+          ? `Entreprise fermée au registre (${formatDate(c.date)})`
+          : c?.status === "inconnu"
+            ? "Introuvable au registre : vérifie avant d'appeler"
+            : "Gérant pas encore vérifié au registre";
+  return (
+    <div className={cn("space-y-0.5", compact ? "text-[11px]" : "text-[12px]")}>
+      <p className={cn("flex items-center gap-1.5 font-medium", tone)}>
+        {c?.status === "ok" ? <ShieldCheck className="size-3.5 shrink-0" /> : <TriangleAlert className="size-3.5 shrink-0" />}
+        {text}
+      </p>
+      {old && <p className="text-muted-foreground">Ancien gérant : {old}</p>}
+    </div>
+  );
+}
+
 export function ManagerCard({ prospect: p }: { prospect: Prospect }) {
   const standard = standardOf(p);
   const r = reachOf(p);
@@ -78,6 +108,7 @@ export function ManagerCard({ prospect: p }: { prospect: Prospect }) {
             </span>
           </p>
         )}
+        <CheckLine prospect={p} />
         <ManagerFactsList prospect={p} />
         <div className="space-y-1.5 border-t pt-3">
           <p className="flex items-center justify-between gap-2 text-[12px] font-medium">
@@ -85,6 +116,7 @@ export function ManagerCard({ prospect: p }: { prospect: Prospect }) {
               <Search className="size-3.5 text-muted-foreground" />
               Trouver le gérant et son numéro
             </span>
+            <VerifyManagersButton prospects={[p]} label="Vérifier au registre" force />
             <Link href={`/prospects/${p.id}/modifier`} className="inline-flex items-center gap-1 text-primary hover:underline">
               <Pencil className="size-3" />
               Compléter
