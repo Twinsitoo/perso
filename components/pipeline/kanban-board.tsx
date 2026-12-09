@@ -101,8 +101,12 @@ function DraggableCard({ prospect, stageType }: { prospect: Prospect; stageType:
   );
 }
 
+/** Cartes affichées par colonne au départ : au-delà, bouton « Afficher plus » (la page reste rapide avec des centaines de fiches). */
+const COLUMN_PAGE = 15;
+
 function Column({ stage, prospects, isFirst, index }: { stage: Stage; prospects: Prospect[]; isFirst: boolean; index: number }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.key });
+  const [shown, setShown] = useState(COLUMN_PAGE);
   const total = prospects.reduce((s, p) => s + p.estimated_amount, 0);
   const color = stageColor(stage.color);
   return (
@@ -126,9 +130,18 @@ function Column({ stage, prospects, isFirst, index }: { stage: Stage; prospects:
           isOver ? "bg-accent ring-2 ring-primary/40 ring-dashed" : "bg-muted/45",
         )}
       >
-        {prospects.map((p) => (
+        {prospects.slice(0, shown).map((p) => (
           <DraggableCard key={p.id} prospect={p} stageType={stage.type} />
         ))}
+        {prospects.length > shown && (
+          <button
+            type="button"
+            onClick={() => setShown((n) => n + COLUMN_PAGE * 2)}
+            className="rounded-lg border border-dashed py-2 text-xs font-semibold text-muted-foreground hover:bg-card hover:text-foreground"
+          >
+            Afficher plus · {prospects.length - shown} autre{prospects.length - shown > 1 ? "s" : ""}
+          </button>
+        )}
         {prospects.length === 0 && (
           <div className="grid flex-1 place-items-center rounded-lg border-2 border-dashed border-border/70 py-8 text-[11px] font-medium text-muted-foreground/70">
             Glisse une carte ici

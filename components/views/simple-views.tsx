@@ -10,13 +10,11 @@ import { WithData } from "@/components/layout/app-shell";
 import { AgendaView } from "@/components/agenda/agenda-view";
 import { AgentView } from "@/components/agent/agent-view";
 import { EmailsView } from "@/components/agent/emails-view";
-import { CallList } from "@/components/agent/call-list";
-import { TestNowPanel } from "@/components/prospects/test-now-panel";
+import { ProspectsTabs } from "@/components/prospects/prospects-tabs";
 import { AgentsView } from "@/components/agent/agents-view";
 import { PlacesImport } from "@/components/prospects/places-import";
 import { KanbanBoard } from "@/components/pipeline/kanban-board";
 import { ProspectForm } from "@/components/prospects/prospect-form";
-import { ProspectsTable } from "@/components/prospects/prospects-table";
 import { CloudCard } from "@/components/settings/cloud-card";
 import { AgentSettingsCard, CallScriptsCard, DemoDataCard, BackupCard, DoNotCallCard, GoalsForm, ScoringCard, SourcesEditor, StagesEditor } from "@/components/settings/settings-forms";
 import { formatEUR } from "@/lib/format";
@@ -76,9 +74,7 @@ export function ProspectsView() {
               </Link>
             }
           />
-          <TestNowPanel data={data} />
-          <CallList data={data} />
-          <ProspectsTable prospects={data.prospects} settings={data.settings} />
+          <ProspectsTabs data={data} />
         </div>
       )}
     </WithData>

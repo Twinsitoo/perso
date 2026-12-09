@@ -323,8 +323,14 @@ function TimelineItem({
   );
 }
 
+/** Lignes max dans « Aujourd'hui » : le reste est dans l'agenda. */
+const TODAY_MAX = 8;
+
 export function TodayCard({ stats }: { stats: DashboardStats }) {
   const empty = stats.followUps.length === 0 && stats.callsToday.length === 0;
+  const calls = stats.callsToday.slice(0, TODAY_MAX);
+  const follows = stats.followUps.slice(0, Math.max(0, TODAY_MAX - calls.length));
+  const hidden = stats.callsToday.length + stats.followUps.length - calls.length - follows.length;
   return (
     <Card className="h-full">
       <CardHeader className="flex items-center justify-between">
@@ -334,10 +340,10 @@ export function TodayCard({ stats }: { stats: DashboardStats }) {
       <CardContent>
         <div className="relative">
           <span aria-hidden className="absolute top-3 bottom-3 left-[12px] w-px bg-border" />
-          {stats.callsToday.map((p) => (
+          {calls.map((p) => (
             <TimelineItem key={`c-${p.id}`} href={`/prospects/${p.id}`} dot="bg-amber-500" time={formatTime(p.next_call_at!)} title={`Call · ${p.company}`} sub={p.contact_name || undefined} />
           ))}
-          {stats.followUps.map((p) => {
+          {follows.map((p) => {
             const late = p.next_follow_up! < stats.today;
             return (
               <TimelineItem
@@ -351,6 +357,11 @@ export function TodayCard({ stats }: { stats: DashboardStats }) {
               />
             );
           })}
+          {hidden > 0 && (
+            <Link href="/agenda" className="relative ml-8 block py-1.5 text-[12px] font-medium text-primary hover:underline">
+              + {hidden} autre{hidden > 1 ? "s" : ""} dans l&apos;agenda
+            </Link>
+          )}
           {empty && (
             <div className="relative rounded-lg bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200">
               Rien d&apos;urgent aujourd&apos;hui. Parfait pour prospecter ✨
@@ -360,7 +371,7 @@ export function TodayCard({ stats }: { stats: DashboardStats }) {
         {stats.upcoming.length > 0 && (
           <div className="mt-4 border-t pt-3">
             <p className="mb-1 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">Cette semaine</p>
-            {stats.upcoming.map((p) => (
+            {stats.upcoming.slice(0, 6).map((p) => (
               <Link key={`u-${p.id}`} href={`/prospects/${p.id}`} className="flex items-center gap-3 rounded-lg px-1 py-1.5 text-[13px] hover:bg-accent/60">
                 <span className="w-16 shrink-0 text-xs font-semibold text-primary first-letter:uppercase">{relativeDay(p.next_follow_up!, stats.today)}</span>
                 <span className="min-w-0 flex-1 truncate">{p.company}</span>

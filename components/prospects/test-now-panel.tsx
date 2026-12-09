@@ -23,6 +23,7 @@ export function TestNowPanel({ data }: { data: AppData }) {
   // L'heure change : on recalcule chaque minute (rien au rendu serveur)
   const minute = useSyncExternalStore(subscribeMinute, () => Math.floor(Date.now() / 60_000), () => 0);
   const [current, setCurrent] = useState<Prospect | null>(null);
+  const [all, setAll] = useState(false);
 
   if (!minute) return null;
   const list = testQueue(data, new Date(minute * 60_000));
@@ -39,7 +40,7 @@ export function TestNowPanel({ data }: { data: AppData }) {
         <p className="text-[12px] text-muted-foreground">C&apos;est leur heure de pointe : appelle comme un client et note si ça décroche.</p>
       </div>
       <ul className="divide-y">
-        {list.slice(0, 8).map((p) => {
+        {list.slice(0, all ? 30 : 4).map((p) => {
           const sector = targetSectorOf(p.sector);
           return (
             <li key={p.id} className="flex items-center gap-3 px-5 py-2.5">
@@ -56,6 +57,11 @@ export function TestNowPanel({ data }: { data: AppData }) {
           );
         })}
       </ul>
+      {list.length > 4 && (
+        <button type="button" onClick={() => setAll((a) => !a)} className="w-full border-t px-5 py-2 text-left text-[12px] font-medium text-muted-foreground hover:text-foreground">
+          {all ? "Réduire" : `Voir les ${Math.min(list.length, 30) - 4} autres`}
+        </button>
+      )}
       {current && <TestCallDialog prospect={current} open={Boolean(current)} onOpenChange={(o) => !o && setCurrent(null)} />}
     </section>
   );

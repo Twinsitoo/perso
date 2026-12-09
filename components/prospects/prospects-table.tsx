@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useDeferredValue, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ArrowUpDown, Bell, Download, Globe, Loader2, Mail, Phone, Plus, Search, Upload, X } from "lucide-react";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
@@ -17,6 +17,8 @@ import { importProspects } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import type { Prospect, Settings } from "@/types/database";
 import { PriorityBadge, StageBadge } from "./badges";
+
+const PAGE_SIZE = 50;
 
 type SortKey = "company" | "city" | "stage" | "estimated_amount" | "priority" | "next_follow_up" | "created_at";
 const PRIORITY_RANK = { haute: 0, moyenne: 1, basse: 2 } as const;
@@ -74,8 +76,10 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
     [prospects, settings.sources],
   );
 
+  // la frappe reste fluide : le filtrage suit juste derrière
+  const dq = useDeferredValue(q);
   const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = dq.trim().toLowerCase();
     const filtered = prospects.filter((p) => {
       if (stage ? p.stage !== stage : lostKeys.has(p.stage)) return false;
       if (priority && p.priority !== priority) return false;
@@ -118,7 +122,15 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
       if (av > bv) return 1 * dir;
       return 0;
     });
-  }, [prospects, q, stage, priority, source, city, sort, stageIndex, lostKeys]);
+  }, [prospects, dq, stage, priority, source, city, sort, stageIndex, lostKeys]);
+
+  // Pagination : 50 lignes à la fois ; on revient page 1 dès qu'un filtre ou le tri change
+  const sig = JSON.stringify([q, stage, priority, source, city, sort]);
+  const [pageState, setPageState] = useState({ sig, page: 0 });
+  const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
+  const page = pageState.sig === sig ? Math.min(pageState.page, pages - 1) : 0;
+  const visible = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const goTo = (n: number) => setPageState({ sig, page: Math.max(0, Math.min(pages - 1, n)) });
 
   const hasFilters = q || stage || priority || source || city;
   const stageCounts = useMemo(() => {
@@ -280,7 +292,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
               </tr>
             </thead>
             <tbody>
-              {rows.map((p) => {
+              {visible.map((p) => {
                 const type = settings.stages.find((s) => s.key === p.stage)?.type ?? "open";
                 const overdue = type === "open" && p.next_follow_up && p.next_follow_up < today;
                 const dueToday = type === "open" && p.next_follow_up === today;
@@ -369,6 +381,24 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
             </tbody>
           </table>
         </div>
+        {pages > 1 && (
+          <div className="flex items-center justify-between gap-3 border-t px-5 py-3 text-[13px]">
+            <span className="text-muted-foreground tabular-nums">
+              {page * PAGE_SIZE + 1}–{Math.min(rows.length, (page + 1) * PAGE_SIZE)} sur {rows.length}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" disabled={page === 0} onClick={() => goTo(page - 1)}>
+                Précédent
+              </Button>
+              <span className="tabular-nums text-muted-foreground">
+                Page {page + 1} / {pages}
+              </span>
+              <Button variant="outline" size="sm" disabled={page >= pages - 1} onClick={() => goTo(page + 1)}>
+                Suivant
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
       <p className="text-xs text-muted-foreground">
         Import CSV : colonnes reconnues : Entreprise (obligatoire), Contact, Poste, Email, Téléphone, LinkedIn, Site web, Ville, Secteur,

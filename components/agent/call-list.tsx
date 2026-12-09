@@ -73,9 +73,12 @@ function reasonOf(p: Prospect) {
 }
 
 /** Liste d'appels du jour : prospects avec un numéro, à appeler maintenant. */
-export function CallList({ data }: { data: AppData }) {
+const PAGE = 9;
+
+export function CallList({ data, listHidden = false }: { data: AppData; listHidden?: boolean }) {
   const queue = callQueue(data);
   const [open, setOpen] = useState(true);
+  const [shown, setShown] = useState(PAGE);
   const [dateFor, setDateFor] = useState<{ prospect: Prospect; outcome: CallOutcome } | null>(null);
   const [when, setWhen] = useState("");
   const [mEmail, setMEmail] = useState("");
@@ -84,7 +87,7 @@ export function CallList({ data }: { data: AppData }) {
 
   // Le mode appel reste monté au même endroit jusqu'à son écran de fin, même quand la liste se vide
   const modal = focus ? <CallMode data={data} onClose={() => setFocus(false)} /> : null;
-  if (queue.length === 0) return <>{modal}</>;
+  if (queue.length === 0 || listHidden) return <>{modal}</>;
 
   function record(p: Prospect, outcome: CallOutcome, at?: string | null) {
     const res = logCall(p.id, {
@@ -133,7 +136,7 @@ export function CallList({ data }: { data: AppData }) {
 
       {open && (
         <div className="grid gap-3 border-t p-4 sm:grid-cols-2 xl:grid-cols-3">
-          {queue.slice(0, 30).map((p, i) => {
+          {queue.slice(0, shown).map((p, i) => {
             const hook = hookFor(data, p);
             const reason = reasonOf(p);
             const late = reason.includes("retard");
@@ -274,6 +277,15 @@ export function CallList({ data }: { data: AppData }) {
               </div>
             );
           })}
+          {queue.length > shown && (
+            <button
+              type="button"
+              onClick={() => setShown((n) => n + PAGE)}
+              className="rounded-lg border border-dashed p-4 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:col-span-2 xl:col-span-3"
+            >
+              Afficher {Math.min(PAGE, queue.length - shown)} de plus · {queue.length - shown} restant{queue.length - shown > 1 ? "s" : ""} (ou lance le mode appel)
+            </button>
+          )}
         </div>
       )}
 
