@@ -6,13 +6,14 @@ export const maxDuration = 300;
 
 /**
  * Tournée du matin, lancée par Vercel Cron (voir vercel.json), même app fermée :
- * - /api/engine/cron/scout (vers 6 h) : Chrono range l'agenda, Atlas fait le plan, Scout cherche les prospects du jour ;
+ * - /api/engine/cron/scout (vers 6 h) : Chrono range l'agenda, Atlas fait le plan (Scout ne cherche plus automatiquement) ;
  * - /api/engine/cron/lynx (vers 7 h) : Lynx trouve leurs numéros.
  * Les limites du jour s'appliquent (objectif, réserve) : c'est un passage automatique.
  * Vercel envoie « Authorization: Bearer <CRON_SECRET> » quand la variable CRON_SECRET existe.
  */
 const STEPS: Record<string, EngineAgent[][]> = {
-  scout: [["agenda", "chef"], ["prospection"]],
+  // Scout ne tourne plus le matin (trop de prospects) : seulement l'agenda et le plan
+  scout: [["agenda", "chef"]],
   lynx: [["coordonnees"]],
 };
 

@@ -203,6 +203,9 @@ async function refreshStatus() {
 
 const plural = (n: number, w: string) => `${n} ${w}${n > 1 ? "s" : ""}`;
 
+/** Scout ne cherche que si tu l'as demandé (« Lancer maintenant »), jamais tout seul. */
+let scoutRequested = false;
+
 type Check = { work: true } | { work: false; message: string; blocked?: boolean };
 
 /** Y a-t-il du travail pour cet agent maintenant ? */
@@ -221,6 +224,8 @@ function check(key: AutoAgent): Check {
     case "chef":
       return data.plan?.date === today ? { work: false, message: "Plan du jour établi" } : { work: true };
     case "prospection": {
+      // Scout ne cherche plus tout seul : seulement via « Lancer maintenant »
+      if (!scoutRequested) return { work: false, message: "Recherche manuelle : clique « Lancer maintenant » pour trouver de nouveaux prospects" };
       const addedToday = agentAddedToday(data);
       if (addedToday >= agent.daily_leads) return { work: false, message: `Objectif du jour atteint (${addedToday})` };
       if (m.scoutRuns >= LIMITS.scoutRuns) return { work: false, message: "Assez de recherches pour aujourd'hui" };
@@ -265,6 +270,7 @@ async function perform(key: AutoAgent): Promise<{ text: string; more: boolean }>
       const sector = hint && keys.includes(hint.sector) ? hint.sector : keys[m.sectorIndex % keys.length];
       m.sectorIndex++;
       m.scoutRuns++;
+      scoutRequested = false; // une recherche par clic
       saveMemory();
       setWorker("prospection", { message: "Fouille le registre…" });
       const { added, sector: label } = await prospectAuto(agent, { sector, count: Math.max(1, agent.daily_leads - addedToday) });
@@ -481,12 +487,14 @@ export function startAutopilot() {
 
 /** Relance tout de suite un agent (ou tous), sans attendre son délai. En mode serveur, renvoie ce que chacun a fait. */
 export async function runNow(key?: AutoAgent): Promise<RunResult[]> {
-  const keys = key ? [key] : AUTO_AGENTS;
+  // « Tout lancer » ne lance pas Scout : il ne cherche que sur son propre bouton
+  const keys = key ? [key] : AUTO_AGENTS.filter((k) => k !== "prospection");
   if (isCloud()) {
     await flushNow(); // le serveur doit voir les derniers réglages (pilote activé, secteurs…)
     const results = await Promise.all(keys.map((k) => runOnServer(k, true)));
     return results.filter((r): r is RunResult => r !== null);
   }
+  if (keys.includes("prospection")) scoutRequested = true;
   const workers = { ...snapshot.workers };
   for (const k of keys) workers[k] = { ...workers[k], nextAt: 0 };
   emit({ workers });

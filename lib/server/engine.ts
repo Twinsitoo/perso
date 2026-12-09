@@ -154,7 +154,8 @@ function check(agent: EngineAgent, data: AppData, m: Memory, force = false): Che
     case "chef":
       return !force && data.plan?.date === today ? { work: false, status: "idle", message: "Plan du jour établi" } : { work: true };
     case "prospection": {
-      if (force) return { work: true };
+      // Scout ne cherche plus jamais tout seul (cron, n8n, app ouverte) : seulement à la demande
+      if (!force) return { work: false, status: "idle", message: "Recherche manuelle : clique « Lancer maintenant » pour trouver de nouveaux prospects" };
       const added = agentAddedToday(data);
       if (added >= s.daily_leads) return { work: false, status: "idle", message: `Objectif du jour atteint (${added})` };
       if (m.runs >= LIMITS.scoutRuns) return { work: false, status: "idle", message: "Assez de recherches pour aujourd'hui" };
