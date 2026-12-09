@@ -5,6 +5,9 @@ import { DEFAULT_SOURCES, DEFAULT_STAGES } from "@/lib/constants";
 import {
   addCompaniesOp,
   addDraftsOp,
+  addPlacesOp,
+  doNotCallOp,
+  type PlaceResult,
   agendaOp,
   agentSettings,
   applyEnrichmentOp,
@@ -18,7 +21,8 @@ import { buildDemoData } from "@/lib/demo-data";
 import { prospectSchema, type ProspectInput } from "@/lib/validation";
 import type { AgentSettings, Company, EmailDraft, TeamPlan, TeamTask } from "@/lib/agent/types";
 import { addBusinessDaysYMD, todayYMD } from "@/lib/format";
-import type { Interaction, InteractionType, Prospect, Settings, Stage } from "@/types/database";
+import type { CallStatus, Interaction, InteractionType, Prospect, ScoringWeights, Settings, Stage } from "@/types/database";
+import { blocklistOf, duplicateIndex, isBlocked } from "@/lib/core/dnc";
 import { notifyLocalChange, onRemoteData, registerReader } from "@/lib/sync";
 
 export { AGENT_SOURCE, agentSettings, type AppData } from "@/lib/core/data";
@@ -233,14 +237,26 @@ export function importProspects(rows: Record<string, unknown>[]): Result<{ count
     else skipped++;
   }
   if (valid.length === 0) return { ok: false, error: "Aucune ligne valide (la colonne « Entreprise » est obligatoire)." };
+  let blocked = 0;
+  let duplicates = 0;
   update((d) => {
     const now = nowISO();
-    const created = valid.map((input) =>
+    const dupes = duplicateIndex(d.prospects);
+    const bl = blocklistOf(d.settings);
+    const fresh = valid.filter((input) => {
+      if (isBlocked(bl, input)) return (blocked++, false);
+      if (dupes.has(input)) return (duplicates++, false);
+      dupes.add(input);
+      return true;
+    });
+    const created = fresh.map((input) =>
       applyStageRules(
         {
           id: crypto.randomUUID(),
           user_id: "local",
           ...input,
+          call_status: input.call_status ?? "a_appeler",
+          call_attempts: 0,
           stage: d.settings.stages.some((s) => s.key === input.stage) ? input.stage : d.settings.stages[0].key,
           lost_reason: null,
           signed_at: null,
@@ -253,7 +269,36 @@ export function importProspects(rows: Record<string, unknown>[]): Result<{ count
     );
     return { ...d, prospects: [...created, ...d.prospects] };
   });
-  return { ok: true, value: { count: valid.length, skipped } };
+  const count = valid.length - blocked - duplicates;
+  const extra = [duplicates ? `${duplicates} doublon${duplicates > 1 ? "s" : ""} ignoré${duplicates > 1 ? "s" : ""}` : "", blocked ? `${blocked} sur la liste « ne plus appeler »` : ""].filter(Boolean).join(", ");
+  return { ok: true, value: { count, skipped: skipped + blocked + duplicates }, message: extra || undefined };
+}
+
+/** Statut d'appel choisi à la main sur la fiche (« ne plus appeler » passe par doNotCall). */
+export function setCallStatus(id: string, status: CallStatus) {
+  if (status === "ne_plus_appeler") return doNotCall(id);
+  update((d) => ({ ...d, prospects: patchProspect(d, id, (p) => ({ ...p, call_status: status })) }));
+}
+
+/** Ajoute le prospect à la liste « ne plus appeler » (définitif : il ne reviendra plus, même réimporté). */
+export function doNotCall(id: string, reason?: string) {
+  update((d) => doNotCallOp(d, id, reason));
+}
+
+/** Ajoute des établissements trouvés sur Google Maps. */
+export function addPlaces(places: PlaceResult[], sector: string): Result<{ count: number; skipped: number }> {
+  let r = { count: 0, skipped: 0 };
+  update((d) => {
+    const res = addPlacesOp(d, places, sector);
+    r = { count: res.count, skipped: res.skipped };
+    return res.data;
+  });
+  return { ok: true, value: r };
+}
+
+export function saveScoring(weights: Partial<ScoringWeights>): Result {
+  update((d) => ({ ...d, settings: { ...d.settings, scoring: { ...d.settings.scoring, ...weights }, updated_at: nowISO() } }));
+  return { ok: true, value: undefined };
 }
 
 // ---------------------------------------------------------------------------
@@ -543,7 +588,7 @@ export function exportBackup() {
 export async function restoreBackup(file: File): Promise<Result> {
   try {
     const parsed = JSON.parse(await file.text());
-    if (!isAppData(parsed)) return { ok: false, error: "Ce fichier n'est pas une sauvegarde RonyIA." };
+    if (!isAppData(parsed)) return { ok: false, error: "Ce fichier n'est pas une sauvegarde TwinIA." };
     // Une sauvegarde est restaurée telle quelle (démo incluse si elle en contenait).
     update(() => migrate({ ...parsed, version: Math.max(2, Number(parsed.version) || 2) }));
     return { ok: true, value: undefined, message: `${parsed.prospects.length} prospects restaurés` };

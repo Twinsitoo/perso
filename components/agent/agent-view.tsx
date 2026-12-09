@@ -31,7 +31,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { LinkedinIcon } from "@/components/ui/linkedin-icon";
 import { PageHeader } from "@/components/layout/page-header";
 import { postJSON } from "@/lib/agent/client";
-import { SECTORS, SIZES } from "@/lib/agent/sectors";
+import { PROSPECT_SECTORS, SECTORS, SIZES } from "@/lib/agent/sectors";
 import type { Company, SearchResponse } from "@/lib/agent/types";
 import { formatEUR } from "@/lib/format";
 import { addCompaniesAsProspects, agentSettings } from "@/lib/store";
@@ -215,13 +215,11 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
           search(1);
         }}
       >
-        <div aria-hidden className="absolute -top-20 -right-20 size-64 rounded-full bg-blue-200/40 blur-3xl dark:bg-blue-500/15" />
-        <div aria-hidden className="absolute -bottom-24 left-10 size-56 rounded-full bg-blue-200/40 blur-3xl" />
         <div className="relative grid gap-4 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_0.6fr_0.7fr]">
           <div className="space-y-1.5">
             <Label htmlFor="ag-sector">Secteur</Label>
             <NativeSelect id="ag-sector" className="h-11" value={query.secteur} onChange={(e) => setQuery({ ...query, secteur: e.target.value })}>
-              {SECTORS.map((s) => (
+              {PROSPECT_SECTORS.map((s) => (
                 <option key={s.key} value={s.key}>
                   {s.label}
                 </option>

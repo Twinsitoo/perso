@@ -16,10 +16,10 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "RonyIA — Suivi de prospection",
-    template: "%s · RonyIA",
+    default: "TwinIA — Prospection",
+    template: "%s · TwinIA",
   },
-  description: "Mini-CRM et tableau de bord de prospection de l'agence RonyIA.",
+  description: "Mini-CRM et tableau de bord de prospection de TwinIA.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

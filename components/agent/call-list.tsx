@@ -17,7 +17,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { InitialsAvatar } from "@/components/ui/initials-avatar";
 import { Label } from "@/components/ui/label";
-import { callQueue, isSaturday } from "@/lib/agent/queues";
+import { callQueue, isSaturday, scoreOf } from "@/lib/agent/queues";
+import { isMicro } from "@/lib/core/score";
 import { SECTORS } from "@/lib/agent/sectors";
 import { SATURDAY_PREFIX, directContactOf, genericEmailOf, hasDirectContact, standardOf } from "@/lib/core/data";
 import { addBusinessDaysYMD, formatDate, formatTime, parisLocalToISO, todayYMD, toYMD } from "@/lib/format";
@@ -132,17 +133,32 @@ export function CallList({ data }: { data: AppData }) {
             const late = reason.includes("retard");
             const tag = sectorTag(p.sector);
             const direct = hasDirectContact(p);
+            const sc = scoreOf(data, p);
+            const risky = Boolean(p.mobile_perso) || isMicro(p);
             return (
               <div
                 key={p.id}
                 className="flex flex-col gap-3 rounded-lg border bg-background/60 p-4"
                 style={{ animationDelay: `${Math.min(i, 8) * 50}ms` }}
               >
-                {tag && (
-                  <span className={cn("-mb-1 w-fit max-w-full truncate rounded px-1.5 py-0.5 text-[10px] font-medium tracking-[0.08em] uppercase", tag.tone)}>
-                    {tag.short}
+                <div className="-mb-1 flex items-center gap-1.5">
+                  {tag && (
+                    <span className={cn("w-fit max-w-full truncate rounded px-1.5 py-0.5 text-[10px] font-medium tracking-[0.08em] uppercase", tag.tone)}>
+                      {tag.short}
+                    </span>
+                  )}
+                  <span className={cn("rounded border px-1.5 py-0.5 text-[10px] font-medium", sc.offer === "infra" ? "border-primary/40 text-primary" : "text-muted-foreground")}>
+                    {sc.offer === "infra" ? "Infra" : "Agent seul"}
                   </span>
-                )}
+                  {risky && (
+                    <span className="rounded border border-amber-500/40 px-1.5 py-0.5 text-[10px] font-medium text-amber-500" title="Mobile perso ou micro-entreprise : peut être considéré comme un particulier">
+                      {p.mobile_perso ? "Mobile perso" : "Micro / EI"}
+                    </span>
+                  )}
+                  <span className="ml-auto text-[12px] font-semibold tabular-nums" title="Score de priorité / 100">
+                    {sc.score}
+                  </span>
+                </div>
                 <div className="flex items-start gap-3">
                   <InitialsAvatar name={p.company} className="size-11 rounded-lg text-sm" />
                   <div className="min-w-0 flex-1">

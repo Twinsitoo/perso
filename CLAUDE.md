@@ -1,6 +1,6 @@
 @AGENTS.md
 
-# Logiciel de prospection TwinIA (repo `perso`, app « RonyIA »)
+# Logiciel de prospection TwinIA (repo `perso`)
 
 ## Contexte business
 
@@ -57,11 +57,14 @@ Python n'est pas installé. Pour les scripts ponctuels, utilise node.
 - `lib/server/data.ts` :
   - `loadData` / `saveDiff` / `mutate` ;
   - corbeille : avant toute suppression, les prospects sont copiés dans `app_state` sous la clé `corbeille:<ISO>`.
-- `lib/agent/queues.ts` : files de travail (`callQueue`, `missingContacts`, `directMissing`…).
+- `lib/agent/queues.ts` : files de travail (`callQueue` triée par contact direct puis score, `blockedIds`, `scoreOf`, `missingContacts`…).
+- `lib/core/score.ts` : score 0–100 et offre suggérée (infra / agent seul), poids dans `settings.scoring`.
+- `lib/core/dnc.ts` : liste « ne plus appeler » (`settings.do_not_call`) et dédoublonnage (téléphone, nom + adresse/ville, fiche Google).
 - `lib/server/sirene.ts` : registre officiel gratuit (recherche-entreprises.api.gouv.fr). Fournit dirigeant, tranche d'effectif, CA, date de création. Gère les erreurs 429 en réessayant.
 - `lib/server/places.ts` : Google Places API (New), Text Search. Donne le téléphone, le site et les horaires. Facultatif.
 - `lib/server/fullenrich.ts` : mobile du gérant en dernier recours. Payant et facultatif.
 - `components/agent/call-list.tsx` (liste d'appels) et `focus-modes.tsx` (mode appel plein écran avec raccourcis 1 à 5, validation express des emails).
+- Colonnes de ciblage (phase 1) : `address`, `mobile_perso`, `legal_form`, `google_rating`, `google_reviews`, `google_place_id`, `establishments`, `headcount`, `revenue`, `call_status`, `call_attempts`. Si la migration n'est pas passée, `lib/server/data.ts` retombe sur les anciennes colonnes (ces champs ne sont alors pas sauvegardés côté serveur).
 - `supabase/schema.sql` : schéma de la base. Toute nouvelle colonne doit y être ajoutée, puis exécutée par Rony dans l'éditeur SQL de Supabase.
 
 ## Données
@@ -107,7 +110,7 @@ Tables : `prospects`, `interactions` (type call/email/linkedin/rdv avec des note
 ## Avancement de la refonte (prompt `prompt-claude-code-prospection.md`)
 
 - [x] Phase 0 : exploration et CLAUDE.md
-- [ ] Phase 1 : fiches prospects et ciblage
+- [x] Phase 1 : fiches prospects et ciblage (score `lib/core/score.ts`, liste « ne plus appeler » + doublons `lib/core/dnc.ts`, import Google Maps `/api/places` + `components/prospects/places-import.tsx`, fiche `targeting-card.tsx`)
 - [ ] Phase 2 : test appel
 - [ ] Phase 3 : mode session d'appels
 - [ ] Phase 4 : relances email

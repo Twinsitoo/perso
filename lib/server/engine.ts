@@ -1,7 +1,7 @@
 import type { Prospect } from "@/types/database";
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
 import { agentAddedToday, callQueue, hoursMissing, directMissing, directNotFound, emailQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
-import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
+import { SECTORS, sectorByKey, targetSectorKeys } from "@/lib/agent/sectors";
 import type { AgentKey, Company } from "@/lib/agent/types";
 import {
   addCompaniesOp,
@@ -234,7 +234,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
     case "prospection": {
       const today = todayYMD();
       const added = agentAddedToday(data);
-      const keys = s.sectors.length ? s.sectors : SECTORS.map((x) => x.key);
+      const keys = targetSectorKeys(s.sectors);
       const chef = (await readStates()).find((r) => r.agent === "chef")?.memory;
       const hint = chef?.day === today ? chef.hints?.[m.runs] : undefined;
       const sectorKey = hint && keys.includes(hint.sector) ? hint.sector : keys[m.sectorIndex % keys.length];

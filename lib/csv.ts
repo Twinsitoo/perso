@@ -19,6 +19,14 @@ const COLUMNS: { field: keyof Prospect; labels: string[] }[] = [
   { field: "priority", labels: ["Priorité", "Priorite", "Priority"] },
   { field: "next_follow_up", labels: ["Prochaine relance", "Relance", "Follow-up", "Next follow up"] },
   { field: "needs", labels: ["Besoins", "Besoin", "Notes", "Needs"] },
+  { field: "address", labels: ["Adresse", "Address"] },
+  { field: "legal_form", labels: ["Forme juridique", "Statut juridique", "Legal form"] },
+  { field: "headcount", labels: ["Effectif", "Salariés", "Employees"] },
+  { field: "establishments", labels: ["Établissements", "Etablissements", "Sites"] },
+  { field: "revenue", labels: ["Chiffre d'affaires", "CA annuel", "Revenue"] },
+  { field: "google_rating", labels: ["Note Google", "Rating"] },
+  { field: "google_reviews", labels: ["Avis Google", "Nombre d'avis", "Avis", "Reviews"] },
+  { field: "mobile_perso", labels: ["Mobile perso", "Mobile personnel"] },
 ];
 
 const normalize = (s: string) =>
@@ -35,6 +43,7 @@ export function exportProspectsCSV(prospects: Prospect[], stages: Stage[]) {
       let v: unknown = p[c.field];
       if (c.field === "stage") v = stages.find((s) => s.key === p.stage)?.label ?? p.stage;
       if (c.field === "priority") v = priorityMeta(p.priority).label;
+      if (c.field === "mobile_perso") v = p.mobile_perso ? "oui" : "";
       row[c.labels[0]] = (v as string | number | null) ?? "";
     }
     row["Raison de perte"] = p.lost_reason ?? "";
@@ -47,7 +56,7 @@ export function exportProspectsCSV(prospects: Prospect[], stages: Stage[]) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `prospects-ronyia-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.download = `prospects-twinia-${new Date().toISOString().slice(0, 10)}.csv`;
   a.click();
   URL.revokeObjectURL(url);
 }

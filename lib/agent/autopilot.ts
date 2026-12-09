@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { draftFor, enrichProspects, fetchStatus, prospectAuto, type AgentStatus } from "@/lib/agent/client";
 import { agentAddedToday, emailQueue, missingContacts, reserveCount } from "@/lib/agent/queues";
-import { SECTORS } from "@/lib/agent/sectors";
+import { targetSectorKeys } from "@/lib/agent/sectors";
 import { lastPlanHints, makePlan } from "@/lib/agent/team";
 import type { AgentKey } from "@/lib/agent/types";
 import { todayYMD } from "@/lib/format";
@@ -260,7 +260,7 @@ async function perform(key: AutoAgent): Promise<{ text: string; more: boolean }>
     }
     case "prospection": {
       const addedToday = agentAddedToday(data);
-      const keys = agent.sectors.length ? agent.sectors : SECTORS.map((s) => s.key);
+      const keys = targetSectorKeys(agent.sectors);
       const hint = lastPlanHints[m.scoutRuns];
       const sector = hint && keys.includes(hint.sector) ? hint.sector : keys[m.sectorIndex % keys.length];
       m.sectorIndex++;

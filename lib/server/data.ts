@@ -1,7 +1,7 @@
 import type { EmailDraft, TeamPlan } from "@/lib/agent/types";
 import type { AppData } from "@/lib/core/data";
 import { diffData, type DataDiff } from "@/lib/core/diff";
-import { removeIds, selectAll, upsert } from "@/lib/server/supabase";
+import { MissingColumnError, removeIds, selectAll, upsert } from "@/lib/server/supabase";
 import type { Interaction, Prospect, Settings } from "@/types/database";
 
 /**
@@ -12,9 +12,13 @@ export const DATA_VERSION = 3;
 
 const iso = (v: string | null | undefined) => (v ? new Date(v).toISOString() : null);
 
+const num = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
 function prospectFromRow(r: Prospect): Prospect {
   return {
     ...r,
+    google_rating: num(r.google_rating),
+    revenue: num(r.revenue),
     estimated_amount: Number(r.estimated_amount) || 0,
     next_follow_up: r.next_follow_up ? r.next_follow_up.slice(0, 10) : null,
     next_call_at: iso(r.next_call_at),
@@ -45,6 +49,14 @@ const PROSPECT_COLS = [
   "source", "stage", "estimated_amount", "priority", "next_follow_up", "next_call_at", "needs", "lost_reason", "signed_at",
   "is_demo", "siren", "created_at", "updated_at",
 ] as const;
+/** Colonnes ajoutées en phase 1 (supabase/migrations/2026-12-09-phase1-ciblage.sql). */
+const PROSPECT_COLS_V2 = [
+  ...PROSPECT_COLS,
+  "address", "mobile_perso", "legal_form", "google_rating", "google_reviews", "google_place_id", "establishments",
+  "headcount", "revenue", "call_status", "call_attempts",
+] as const;
+/** Passe à false si la base n'a pas encore les colonnes de la phase 1 : on enregistre alors sans elles. */
+let hasV2Columns = true;
 const INTERACTION_COLS = ["id", "user_id", "prospect_id", "type", "occurred_at", "notes", "created_at"] as const;
 const DRAFT_COLS = ["id", "prospect_id", "to_email", "subject", "body", "status", "created_at", "sent_at"] as const;
 
@@ -52,8 +64,20 @@ function draftToRow({ to, ...d }: EmailDraft) {
   return pick({ ...d, to_email: to }, DRAFT_COLS);
 }
 
-function prospectToRow(p: Prospect) {
-  return pick({ ...p, estimated_amount: Number(p.estimated_amount) || 0, is_demo: Boolean(p.is_demo) }, PROSPECT_COLS);
+function prospectToRow(p: Prospect, cols: readonly string[] = hasV2Columns ? PROSPECT_COLS_V2 : PROSPECT_COLS) {
+  return pick({ ...p, estimated_amount: Number(p.estimated_amount) || 0, is_demo: Boolean(p.is_demo) }, cols);
+}
+
+async function upsertProspects(list: Prospect[]) {
+  try {
+    await upsert("prospects", list.map((p) => prospectToRow(p)));
+  } catch (e) {
+    if (!(e instanceof MissingColumnError) || !hasV2Columns) throw e;
+    // Migration pas encore exécutée dans Supabase : on garde l'essentiel, les infos de ciblage restent dans le navigateur
+    console.error("supabase : colonnes de la phase 1 absentes, exécute supabase/migrations/2026-12-09-phase1-ciblage.sql");
+    hasV2Columns = false;
+    await upsert("prospects", list.map((p) => prospectToRow(p, PROSPECT_COLS)));
+  }
 }
 
 function interactionToRow(i: Interaction) {
@@ -97,7 +121,7 @@ export async function saveDiff(d: DataDiff) {
   // Suppressions d'abord, puis prospects avant leurs historiques et brouillons
   await Promise.all([removeIds("interactions", d.remove.interactions), removeIds("drafts", d.remove.drafts)]);
   await removeIds("prospects", d.remove.prospects);
-  if (d.upsert.prospects.length) await upsert("prospects", d.upsert.prospects.map(prospectToRow));
+  if (d.upsert.prospects.length) await upsertProspects(d.upsert.prospects);
   await Promise.all([
     d.upsert.interactions.length ? upsert("interactions", d.upsert.interactions.map(interactionToRow)) : null,
     d.upsert.drafts.length ? upsert("drafts", d.upsert.drafts.map(draftToRow)) : null,

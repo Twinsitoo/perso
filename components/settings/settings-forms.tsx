@@ -29,7 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_OFFER } from "@/lib/agent/types";
-import { SECTORS } from "@/lib/agent/sectors";
+import { PROSPECT_SECTORS } from "@/lib/agent/sectors";
 import { NativeSelect } from "@/components/ui/native-select";
 import { DEFAULT_SOURCES, DEFAULT_STAGES, STAGE_COLORS, stageColor } from "@/lib/constants";
 import {
@@ -43,12 +43,14 @@ import {
   agentSettings,
   saveAgentSettings,
   saveGoals,
+  saveScoring,
   saveSources,
   saveStages,
 } from "@/lib/store";
 import { useSync } from "@/lib/sync";
 import { cn } from "@/lib/utils";
-import type { Settings, Stage } from "@/types/database";
+import type { ScoringWeights, Settings, Stage } from "@/types/database";
+import { DEFAULT_WEIGHTS, WEIGHT_LABELS, weightsOf } from "@/lib/core/score";
 
 function slugify(label: string, existing: string[]) {
   const base =
@@ -350,7 +352,7 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
           <div className="space-y-1.5">
             <p className="text-sm font-medium">Secteurs ciblés par le chef d&apos;équipe</p>
             <div className="flex flex-wrap gap-1.5">
-              {SECTORS.map((sec) => {
+              {PROSPECT_SECTORS.map((sec) => {
                 const on = sectors.includes(sec.key);
                 return (
                   <button
@@ -377,7 +379,7 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="agent-sender">Nom de l&apos;expéditeur</Label>
-              <Input id="agent-sender" placeholder="ex. Rony · RonyIA" value={senderName} onChange={(e) => setSenderName(e.target.value)} />
+              <Input id="agent-sender" placeholder="ex. Rony · TwinIA" value={senderName} onChange={(e) => setSenderName(e.target.value)} />
             </div>
           </div>
           <div className="space-y-1.5">
@@ -385,7 +387,7 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
             <Textarea
               id="agent-signature"
               rows={3}
-              placeholder={"Cordialement,\nRony — RonyIA, automatisation IA pour PME\n06 …"}
+              placeholder={"Cordialement,\nRony — TwinIA, infrastructures IA pour PME\n06 …"}
               value={signature}
               onChange={(e) => setSignature(e.target.value)}
             />
@@ -530,6 +532,95 @@ export function BackupCard({ total }: { total: number }) {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </Card>
+  );
+}
+
+/** Poids du score de priorité (0–100) : modifiables, appliqués immédiatement à toutes les files d'appel. */
+export function ScoringCard({ settings }: { settings: Settings }) {
+  const [w, setW] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(weightsOf(settings)).map(([k, v]) => [k, String(v)])));
+  const { pending, run } = useAction();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Score de priorité</CardTitle>
+        <CardDescription>Points ajoutés (ou retirés pour les malus) au score de chaque fiche, plafonné entre 0 et 100. La liste d&apos;appels est triée par ce score.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const out: Partial<ScoringWeights> = {};
+            for (const { key } of WEIGHT_LABELS) {
+              const n = Number((w[key] ?? "").replace(",", "."));
+              if (Number.isFinite(n)) out[key] = Math.max(0, Math.min(100, Math.round(n)));
+            }
+            run(() => saveScoring(out), "Score mis à jour");
+          }}
+        >
+          <div className="divide-y rounded-md border">
+            {WEIGHT_LABELS.map((x) => (
+              <label key={x.key} className="flex items-center justify-between gap-4 px-3 py-2">
+                <span className="min-w-0">
+                  <span className="block text-[13px] font-medium">{x.label}</span>
+                  <span className="block truncate text-[11px] text-muted-foreground">{x.hint}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1.5 text-[12px] text-muted-foreground">
+                  {x.malus ? "−" : x.key === "base" || x.key === "infra_threshold" ? "" : "+"}
+                  <Input
+                    className="h-8 w-16 text-right tabular-nums"
+                    inputMode="numeric"
+                    value={w[x.key] ?? ""}
+                    onChange={(e) => setW({ ...w, [x.key]: e.target.value })}
+                  />
+                </span>
+              </label>
+            ))}
+          </div>
+          <div className="flex justify-between gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setW(Object.fromEntries(Object.entries(DEFAULT_WEIGHTS).map(([k, v]) => [k, String(v)])))}
+            >
+              Valeurs par défaut
+            </Button>
+            <Button type="submit" disabled={pending}>
+              {pending && <Loader2 className="animate-spin" />}
+              Enregistrer
+            </Button>
+          </div>
+        </form>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Liste « ne plus appeler » : lecture seule (une inscription est définitive). */
+export function DoNotCallCard({ settings }: { settings: Settings }) {
+  const list = [...(settings.do_not_call ?? [])].reverse();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Ne plus appeler</CardTitle>
+        <CardDescription>
+          {list.length} entreprise{list.length > 1 ? "s" : ""}. Exclues de toutes les files et refusées à l&apos;import (même numéro ou même nom).
+        </CardDescription>
+      </CardHeader>
+      {list.length > 0 && (
+        <CardContent>
+          <ul className="max-h-64 divide-y overflow-y-auto rounded-md border text-[13px]">
+            {list.map((e) => (
+              <li key={`${e.company}-${e.at}`} className="flex items-center justify-between gap-3 px-3 py-2">
+                <span className="truncate font-medium">{e.company}</span>
+                <span className="shrink-0 font-mono text-[12px] text-muted-foreground tabular-nums">{e.phone ?? "—"}</span>
+                <span className="shrink-0 text-[11px] text-muted-foreground">{e.at.slice(0, 10)}</span>
+              </li>
+            ))}
+          </ul>
+        </CardContent>
+      )}
     </Card>
   );
 }

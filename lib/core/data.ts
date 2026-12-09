@@ -12,7 +12,8 @@ import {
   type TeamTask,
 } from "@/lib/agent/types";
 import { addBusinessDaysYMD, addDaysYMD, monthKey, todayYMD, toYMD } from "@/lib/format";
-import type { Interaction, Prospect, Settings, Stage } from "@/types/database";
+import type { CallStatus, Interaction, Prospect, Settings, Stage } from "@/types/database";
+import { blocklistOf, dncEntry, duplicateIndex, isBlocked } from "@/lib/core/dnc";
 
 /**
  * Cœur métier partagé entre le navigateur et le serveur (moteur n8n) :
@@ -63,18 +64,18 @@ export function openStages(stages: Stage[]) {
  * Opérations des agents
  * ------------------------------------------------------------------------- */
 
-/** Scout : ajoute au pipeline les entreprises choisies, sans doublon (SIREN ou nom + ville). */
+/** Scout : ajoute au pipeline les entreprises choisies, sans doublon (SIREN, téléphone, nom + ville) ni entreprise « ne plus appeler ». */
 export function addCompaniesOp(d: AppData, companies: Company[]): { data: AppData; count: number; duplicates: number } {
   let count = 0;
   let duplicates = 0;
-  const key = (name: string, city: string | null) => `${name.trim().toLowerCase()}|${(city ?? "").trim().toLowerCase()}`;
   const sirens = new Set(d.prospects.map((p) => p.siren).filter(Boolean));
-  const names = new Set(d.prospects.map((p) => key(p.company, p.city)));
+  const dupes = duplicateIndex(d.prospects);
+  const blocked = blocklistOf(d.settings);
   const now = nowISO();
   const firstStage = d.settings.stages.find((s) => s.type === "open")?.key ?? d.settings.stages[0].key;
   const created: Prospect[] = [];
   for (const c of companies) {
-    if (sirens.has(c.siren) || names.has(key(c.name, c.city))) {
+    if (sirens.has(c.siren) || dupes.has({ phone: c.phone, company: c.name, city: c.city }) || isBlocked(blocked, { phone: c.phone, company: c.name })) {
       duplicates++;
       continue;
     }
@@ -111,11 +112,18 @@ export function addCompaniesOp(d: AppData, companies: Company[]): { data: AppDat
       signed_at: null,
       is_demo: false,
       siren: c.siren,
+      address: [c.address, c.postal_code, c.city].filter(Boolean).join(" ") || null,
+      legal_form: c.legal_form ?? null,
+      establishments: c.establishments ?? null,
+      headcount: c.headcount,
+      revenue: c.revenue,
+      call_status: "a_appeler",
+      call_attempts: 0,
       created_at: now,
       updated_at: now,
     });
     sirens.add(c.siren);
-    names.add(key(c.name, c.city));
+    dupes.add({ phone: c.phone, company: c.name, city: c.city });
     count++;
   }
   if (!created.length) return { data: d, count, duplicates };
@@ -125,6 +133,103 @@ export function addCompaniesOp(d: AppData, companies: Company[]): { data: AppDat
     count,
     duplicates,
   };
+}
+
+/* ---------------------------------------------------------------------------
+ * Ciblage : statut d'appel, liste « ne plus appeler », import Google Maps
+ * ------------------------------------------------------------------------- */
+
+export const CALL_STATUSES: { key: CallStatus; label: string }[] = [
+  { key: "a_appeler", label: "À appeler" },
+  { key: "pas_decroche", label: "Pas décroché" },
+  { key: "barrage", label: "Barrage" },
+  { key: "rappeler", label: "Rappeler" },
+  { key: "pas_interesse", label: "Pas intéressé" },
+  { key: "envoyez_mail", label: "« Envoyez un mail »" },
+  { key: "rdv", label: "RDV pris" },
+  { key: "ne_plus_appeler", label: "Ne plus appeler" },
+  { key: "froid", label: "Froid" },
+];
+
+export function callStatusLabel(s: CallStatus | null | undefined) {
+  return CALL_STATUSES.find((x) => x.key === (s ?? "a_appeler"))?.label ?? "À appeler";
+}
+
+/** « Ne plus appeler » : statut posé, relances annulées, numéro et nom ajoutés à la liste de blocage. Définitif. */
+export function doNotCallOp(d: AppData, id: string, reason?: string | null): AppData {
+  const p = d.prospects.find((x) => x.id === id);
+  if (!p) return d;
+  const list = d.settings.do_not_call ?? [];
+  return {
+    ...d,
+    settings: { ...d.settings, do_not_call: [...list, dncEntry(p, reason)] },
+    prospects: patchProspect(d, id, (x) => ({ ...x, call_status: "ne_plus_appeler", next_call_at: null, next_follow_up: null })),
+  };
+}
+
+/** Établissement trouvé sur Google Maps (Places API). */
+export type PlaceResult = {
+  place_id: string;
+  name: string;
+  address: string | null;
+  city: string | null;
+  phone: string | null;
+  website: string | null;
+  rating: number | null;
+  reviews: number | null;
+};
+
+/** Ajoute des établissements Google Maps au pipeline, sans doublon ni entreprise « ne plus appeler ». */
+export function addPlacesOp(d: AppData, places: PlaceResult[], sector: string, source = "Google Maps"): { data: AppData; count: number; skipped: number } {
+  const dupes = duplicateIndex(d.prospects);
+  const blocked = blocklistOf(d.settings);
+  const firstStage = d.settings.stages.find((s) => s.type === "open")?.key ?? d.settings.stages[0].key;
+  const now = nowISO();
+  const created: Prospect[] = [];
+  let skipped = 0;
+  for (const pl of places) {
+    const x = { phone: pl.phone, company: pl.name, address: pl.address, city: pl.city, google_place_id: pl.place_id };
+    if (dupes.has(x) || isBlocked(blocked, x)) {
+      skipped++;
+      continue;
+    }
+    dupes.add(x);
+    created.push({
+      id: crypto.randomUUID(),
+      user_id: "local",
+      company: pl.name,
+      contact_name: null,
+      job_title: null,
+      email: null,
+      phone: pl.phone,
+      linkedin_url: null,
+      website: pl.website,
+      city: pl.city,
+      sector,
+      source,
+      stage: firstStage,
+      estimated_amount: 0,
+      priority: "moyenne",
+      next_follow_up: null,
+      next_call_at: null,
+      needs: null,
+      lost_reason: null,
+      signed_at: null,
+      is_demo: false,
+      siren: null,
+      address: pl.address,
+      google_rating: pl.rating,
+      google_reviews: pl.reviews,
+      google_place_id: pl.place_id,
+      call_status: "a_appeler",
+      call_attempts: 0,
+      created_at: now,
+      updated_at: now,
+    });
+  }
+  if (!created.length) return { data: d, count: 0, skipped };
+  const sources = d.settings.sources.includes(source) ? d.settings.sources : [...d.settings.sources, source];
+  return { data: { ...d, prospects: [...created, ...d.prospects], settings: { ...d.settings, sources } }, count: created.length, skipped };
 }
 
 /** Plume : enregistre les brouillons (remplace un brouillon non envoyé du même prospect). */
@@ -256,8 +361,10 @@ export const NO_EMAIL_REASON = "Pas d'email trouvé";
  */
 export const EMAIL_REQUIRED_SINCE = "2026-12-07T12:35:00Z";
 
+/** Depuis la phase 1 (prospection 100 % téléphone), l'email n'est plus obligatoire : c'est un bonus. */
 export function emailRequired(p: { created_at: string }) {
-  return p.created_at >= EMAIL_REQUIRED_SINCE;
+  void p;
+  return false;
 }
 
 /** Remet en cours les anciens prospects écartés à tort faute d'email (ils avaient un numéro). */

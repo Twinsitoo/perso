@@ -23,6 +23,8 @@ function url(path: string) {
   return `${process.env.SUPABASE_URL!.trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "")}/rest/v1/${path}`;
 }
 
+export class MissingColumnError extends Error {}
+
 async function check(res: Response, what: string) {
   if (res.ok) return;
   const body = await res.text().catch(() => "");
@@ -31,6 +33,8 @@ async function check(res: Response, what: string) {
     throw new Error("Tables Supabase absentes : exécute supabase/schema.sql dans l'éditeur SQL de Supabase.");
   }
   if (res.status === 401 || res.status === 403) throw new Error("Clé Supabase refusée : vérifie SUPABASE_SECRET_KEY.");
+  // Colonne inconnue (migration pas encore exécutée) : l'appelant peut réessayer sans les nouvelles colonnes
+  if (res.status === 400 && /PGRST204|column/i.test(body)) throw new MissingColumnError(body.slice(0, 200));
   throw new Error(`Base de données indisponible (${res.status}).`);
 }
 

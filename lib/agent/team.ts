@@ -2,7 +2,7 @@
 
 import { draftFor, enrichProspects, postJSON, prospectAuto } from "@/lib/agent/client";
 import { callQueue, emailQueue, missingContacts } from "@/lib/agent/queues";
-import { SECTORS } from "@/lib/agent/sectors";
+import { SECTORS, targetSectorKeys } from "@/lib/agent/sectors";
 import { ACTION_AGENT, AUTO_ACTIONS, type TaskAction, type TeamPlan, type TeamSnapshot, type TeamTask } from "@/lib/agent/types";
 import { addDaysYMD, monthKey, todayYMD, toYMD } from "@/lib/format";
 import { agentSettings, getData, runAgendaAgent, savePlan, updateTask, type AppData } from "@/lib/store";
@@ -19,7 +19,7 @@ export function buildSnapshot(data: AppData): TeamSnapshot {
   const open = new Set(data.settings.stages.filter((s) => s.type === "open").map((s) => s.key));
   const won = data.settings.stages.find((s) => s.type === "won")?.key;
   const wonMonth = data.prospects.filter((p) => p.stage === won && p.signed_at && monthKey(p.signed_at) === today.slice(0, 7));
-  const sectorKeys = agent.sectors.length ? agent.sectors : SECTORS.map((s) => s.key);
+  const sectorKeys = targetSectorKeys(agent.sectors);
 
   return {
     date: today,

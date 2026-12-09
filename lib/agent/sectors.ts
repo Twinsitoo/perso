@@ -72,3 +72,13 @@ export function sectorLabelForNaf(naf: string | null | undefined) {
   const s = SECTORS.find((x) => x.naf?.includes(naf));
   return s?.label ?? null;
 }
+
+/** Les 3 secteurs prospectés par TwinIA : BTP, dentaire, restaurant. Scout et l'import ne cherchent que ceux-là. */
+export const PROSPECT_SECTOR_KEYS = ["btp", "dentaire", "restaurant"];
+export const PROSPECT_SECTORS = SECTORS.filter((s) => PROSPECT_SECTOR_KEYS.includes(s.key));
+
+/** Secteurs cochés dans les réglages, limités aux 3 secteurs cibles (les 3 si aucun n'est coché). */
+export function targetSectorKeys(chosen: string[]): string[] {
+  const keys = chosen.filter((k) => PROSPECT_SECTOR_KEYS.includes(k));
+  return keys.length ? keys : PROSPECT_SECTOR_KEYS;
+}

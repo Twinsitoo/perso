@@ -7,6 +7,7 @@ import { WithData } from "@/components/layout/app-shell";
 import { Interactions } from "@/components/interactions/interactions";
 import { PriorityBadge, StageBadge } from "@/components/prospects/badges";
 import { ProspectActions } from "@/components/prospects/prospect-actions";
+import { TargetingCard } from "@/components/prospects/targeting-card";
 import { formatDate, formatDateTime, formatEUR, relativeDay, todayYMD } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { NotFoundProspect } from "./simple-views";
@@ -26,7 +27,8 @@ function Info({ icon: Icon, label, children }: { icon: typeof MapPin; label: str
 export function ProspectDetailView({ id }: { id: string }) {
   return (
     <WithData>
-      {({ settings, prospects, interactions: all }) => {
+      {(data) => {
+        const { settings, prospects, interactions: all } = data;
         const p = prospects.find((x) => x.id === id);
         if (!p) return <NotFoundProspect />;
         const interactions = all
@@ -38,7 +40,7 @@ export function ProspectDetailView({ id }: { id: string }) {
 
         return (
           <div className="space-y-6">
-            <title>{`${p.company} · RonyIA`}</title>
+            <title>{`${p.company} · TwinIA`}</title>
             <Link href="/prospects" className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground">
               <ArrowLeft className="size-4" />
               Prospects
@@ -72,6 +74,7 @@ export function ProspectDetailView({ id }: { id: string }) {
 
             <div className="grid gap-6 lg:grid-cols-3">
               <div className="space-y-6 lg:col-span-1">
+                <TargetingCard data={data} prospect={p} />
                 <Card>
                   <CardHeader>
                     <CardTitle>Suivi</CardTitle>

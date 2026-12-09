@@ -180,7 +180,7 @@ export function AgentsView({ data }: { data: AppData }) {
 
       {!auto.owner && auto.running && autopilotOn && auto.engine === "browser" && (
         <p className="rounded-lg border border-dashed px-4 py-3 text-[13px] text-muted-foreground">
-          Le pilote automatique tourne déjà dans un autre onglet de RonyIA : ici tu vois les résultats, les agents ne travaillent pas en double.
+          Le pilote automatique tourne déjà dans un autre onglet de TwinIA : ici tu vois les résultats, les agents ne travaillent pas en double.
         </p>
       )}
 

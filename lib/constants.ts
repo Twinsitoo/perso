@@ -1,6 +1,6 @@
 import type { InteractionType, Priority, Stage } from "@/types/database";
 
-export const APP_NAME = "RonyIA";
+export const APP_NAME = "TwinIA";
 
 export const DEFAULT_STAGES: Stage[] = [
   { key: "nouveau", label: "Nouveau lead", color: "slate", type: "open" },

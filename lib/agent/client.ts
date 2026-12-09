@@ -1,10 +1,11 @@
 "use client";
 
-import { prospectToCompany } from "@/lib/agent/queues";
+import { blockedIds, prospectToCompany } from "@/lib/agent/queues";
 import type { AgentSettings, Company, EmailDraft, SearchResponse } from "@/lib/agent/types";
 import { SECTORS, sectorByKey } from "@/lib/agent/sectors";
 import { addCompaniesAsProspects, addDrafts, applyEnrichment, getData, markDraftSent } from "@/lib/store";
 import type { Prospect } from "@/types/database";
+import type { PlaceResult } from "@/lib/core/data";
 
 /** Actions des agents côté navigateur : elles appellent les routes serveur puis mettent à jour les données locales. */
 
@@ -19,7 +20,12 @@ export async function postJSON<T>(url: string, body: unknown, code: string): Pro
   return json as T;
 }
 
-export type AgentStatus = { ai: boolean; mail: boolean; access_code_required: boolean };
+export type AgentStatus = { ai: boolean; mail: boolean; places?: boolean; access_code_required: boolean };
+
+/** Import Google Maps : une page de 20 établissements (secteur + ville). */
+export async function searchPlaces(input: { sector: string; city: string; keyword?: string; page?: string | null }, agent: AgentSettings) {
+  return postJSON<{ places: PlaceResult[]; next: string | null }>("/api/places", input, agent.access_code);
+}
 
 export async function fetchStatus(): Promise<AgentStatus> {
   const res = await fetch("/api/agent/statut", { cache: "no-store" });
@@ -55,6 +61,9 @@ export async function draftFor(prospects: Prospect[], agent: AgentSettings): Pro
 
 /** Envoie un brouillon validé depuis Gmail, puis met à jour le pipeline et l'agenda. */
 export async function sendDraft(draft: EmailDraft, agent: AgentSettings) {
+  // « Ne plus appeler » vaut aussi pour les emails : on refuse l'envoi
+  const data = getData();
+  if (data && blockedIds(data).has(draft.prospect_id)) throw new Error("Ce prospect est sur la liste « ne plus contacter » : email non envoyé.");
   await postJSON(
     "/api/agent/envoyer",
     { to: draft.to, subject: draft.subject, text: composeEmail(draft.body, agent), from_name: agent.sender_name },

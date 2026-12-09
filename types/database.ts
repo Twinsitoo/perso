@@ -13,6 +13,39 @@ export type Priority = "haute" | "moyenne" | "basse";
 
 export type InteractionType = "call" | "email" | "linkedin" | "rdv";
 
+/** Statut d'appel (le résultat du dernier appel), à côté de l'étape commerciale du pipeline. */
+export type CallStatus =
+  | "a_appeler"
+  | "pas_decroche"
+  | "barrage"
+  | "rappeler"
+  | "pas_interesse"
+  | "envoyez_mail"
+  | "rdv"
+  | "ne_plus_appeler"
+  | "froid";
+
+/** Entrée de la liste « ne plus appeler » : bloque par numéro et par nom, même après réimport. */
+export type DoNotCallEntry = { phone: string | null; company: string; at: string; reason?: string | null };
+
+/** Poids du score de priorité (0–100), modifiables dans les paramètres. */
+export type ScoringWeights = {
+  base: number;
+  size_big: number;
+  size_mid: number;
+  reviews: number;
+  multi_sites: number;
+  decision_maker: number;
+  direct_contact: number;
+  website: number;
+  test_failed: number;
+  micro: number;
+  mobile_perso: number;
+  tiny: number;
+  /** Seuil de score à partir duquel on propose l'infrastructure complète (sinon : agent seul). */
+  infra_threshold: number;
+};
+
 export type Prospect = {
   id: string;
   user_id: string;
@@ -37,6 +70,23 @@ export type Prospect = {
   is_demo: boolean;
   /** SIREN si le prospect vient de l'agent de prospection (évite les doublons). */
   siren?: string | null;
+  /* --- Ciblage (phase 1) : tous facultatifs, les anciennes fiches ne les ont pas --- */
+  address?: string | null;
+  /** Le numéro semble être un mobile personnel (zone à risque : peut être considéré comme un particulier). */
+  mobile_perso?: boolean | null;
+  /** Forme juridique (SAS, SARL, Entrepreneur individuel…). */
+  legal_form?: string | null;
+  google_rating?: number | null;
+  google_reviews?: number | null;
+  /** Identifiant Google Maps de l'établissement (évite les doublons à l'import). */
+  google_place_id?: string | null;
+  establishments?: number | null;
+  /** Tranche d'effectif, ex. « 10-19 salariés ». */
+  headcount?: string | null;
+  /** Chiffre d'affaires annuel connu, en euros. */
+  revenue?: number | null;
+  call_status?: CallStatus | null;
+  call_attempts?: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -59,5 +109,9 @@ export type Settings = {
   monthly_goal_revenue: number;
   /** Réglages de l'agent de prospection IA (absent sur les anciennes données). */
   agent?: AgentSettings;
+  /** Poids du score de priorité (absents : valeurs par défaut). */
+  scoring?: Partial<ScoringWeights>;
+  /** Liste « ne plus appeler ». */
+  do_not_call?: DoNotCallEntry[];
   updated_at: string;
 };

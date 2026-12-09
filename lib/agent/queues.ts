@@ -3,6 +3,19 @@ import { AGENT_SOURCE, NO_EMAIL_REASON, NO_PHONE_REASON, emailRequired, hasDirec
 import type { AppData } from "@/lib/store";
 import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
+import { blocklistOf, isBlocked } from "@/lib/core/dnc";
+import { scoreProspect, weightsOf, type ScoreResult } from "@/lib/core/score";
+
+/** Score de priorité 0–100 d'une fiche (voir lib/core/score.ts). */
+export function scoreOf(data: AppData, p: Prospect): ScoreResult {
+  return scoreProspect(p, weightsOf(data.settings), { direct: hasDirectContact(p) === true });
+}
+
+/** Fiches qu'on ne doit plus contacter : liste « ne plus appeler » ou statut « froid ». */
+export function blockedIds(data: AppData): Set<string> {
+  const b = blocklistOf(data.settings);
+  return new Set(data.prospects.filter((p) => p.call_status === "froid" || isBlocked(b, p)).map((p) => p.id));
+}
 
 /**
  * Files de travail de l'équipe d'agents, calculées à partir des données du pipeline :
@@ -33,8 +46,10 @@ export function callQueue(data: AppData): Prospect[] {
   const today = todayYMD();
   const done = calledToday(data);
   const emailed = new Set(data.drafts.filter((x) => x.status === "sent").map((x) => x.prospect_id));
+  const blocked = blockedIds(data);
+  const score = new Map(data.prospects.map((p) => [p.id, scoreOf(data, p).score]));
   return data.prospects
-    .filter((p) => open.has(p.stage) && p.phone && !done.has(p.id))
+    .filter((p) => open.has(p.stage) && p.phone && !done.has(p.id) && !blocked.has(p.id))
     .filter((p) => {
       const callDue = p.next_call_at && toYMD(p.next_call_at) <= today;
       const followDue = p.next_follow_up && p.next_follow_up <= today;
@@ -43,8 +58,8 @@ export function callQueue(data: AppData): Prospect[] {
     })
     // Le samedi : seulement les prospects ouverts ce jour-là (et les rappels que tu as fixés à aujourd'hui)
     .filter((p) => !isSaturday(today) || openOnSaturday(p) === true || (p.next_call_at && toYMD(p.next_call_at) === today))
-    // d'abord ceux où on peut joindre le gérant en direct, puis la priorité habituelle
-    .sort((a, b) => directRank(a) - directRank(b) || byPriority(a, b));
+    // d'abord ceux où on peut joindre le gérant en direct, puis le score de priorité
+    .sort((a, b) => directRank(a) - directRank(b) || score.get(b.id)! - score.get(a.id)! || byPriority(a, b));
 }
 
 /** 0 : contact direct du gérant, 1 : pas encore cherché, 2 : standard seulement. */
@@ -78,7 +93,8 @@ export function hoursMissing(data: AppData): Prospect[] {
 export function emailQueue(data: AppData): Prospect[] {
   const first = firstStage(data);
   const handled = new Set(data.drafts.map((x) => x.prospect_id));
-  return data.prospects.filter((p) => !p.is_demo && p.stage === first && p.email && !p.phone && !handled.has(p.id)).sort(byPriority);
+  const blocked = blockedIds(data);
+  return data.prospects.filter((p) => !p.is_demo && p.stage === first && p.email && !p.phone && !handled.has(p.id) && !blocked.has(p.id)).sort(byPriority);
 }
 
 /** Téléphone ET email obligatoires : Lynx complète tout nouveau prospect à qui il manque l'un des deux. */

@@ -12,6 +12,10 @@ export type Company = {
   leader: { name: string; role: string | null } | null;
   revenue: number | null;
   revenue_year: string | null;
+  /** Forme juridique lisible (SAS, SARL, Entrepreneur individuel…). */
+  legal_form?: string | null;
+  /** Établissements ouverts (registre). */
+  establishments?: number | null;
   /** Rempli par l'enrichissement IA (recherche web). */
   website?: string | null;
   phone?: string | null;
@@ -63,7 +67,7 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   departement: "",
   postal_code: "",
   sectors: [],
-  sizes: ["tpe", "petite"],
+  sizes: ["tpe", "petite", "moyenne"],
   offer: DEFAULT_OFFER,
   access_code: "",
   sender_name: "",

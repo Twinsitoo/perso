@@ -25,6 +25,18 @@ create table if not exists prospects (
   signed_at timestamptz,
   is_demo boolean not null default false,
   siren text,
+  -- Phase 1 : ciblage
+  address text,
+  mobile_perso boolean,
+  legal_form text,
+  google_rating double precision,
+  google_reviews integer,
+  google_place_id text,
+  establishments integer,
+  headcount text,
+  revenue double precision,
+  call_status text,
+  call_attempts integer,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );

@@ -28,7 +28,35 @@ type ApiResult = {
   matching_etablissements?: ApiEtablissement[];
   dirigeants?: { type_dirigeant?: string; nom?: string; prenoms?: string; qualite?: string | null; denomination?: string }[];
   finances?: Record<string, { ca?: number | null }> | null;
+  nature_juridique?: string | null;
+  nombre_etablissements_ouverts?: number | null;
+  complements?: { est_entrepreneur_individuel?: boolean | null } | null;
 };
+
+/** Codes de catégorie juridique INSEE les plus courants. */
+const LEGAL_FORMS: Record<string, string> = {
+  "1000": "Entrepreneur individuel",
+  "5498": "EURL",
+  "5499": "SARL",
+  "5410": "SARL",
+  "5422": "SARL",
+  "5485": "SELARL",
+  "5385": "SELARL",
+  "5599": "SA",
+  "5710": "SAS",
+  "5720": "SASU",
+  "5785": "SELAS",
+  "6540": "SCI",
+  "6589": "SCM",
+  "5202": "SNC",
+  "9220": "Association",
+};
+
+function legalFormOf(r: ApiResult): string | null {
+  if (r.complements?.est_entrepreneur_individuel) return "Entrepreneur individuel";
+  const code = r.nature_juridique ?? "";
+  return LEGAL_FORMS[code] ?? (code.startsWith("1") ? "Entrepreneur individuel" : null);
+}
 
 function titleCase(s: string) {
   return s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
@@ -63,6 +91,8 @@ function toCompany(r: ApiResult, departement: string, postalCode: string): Compa
       : null,
     revenue: typeof revenue === "number" ? revenue : null,
     revenue_year: revenue === null ? null : lastYear,
+    legal_form: legalFormOf(r),
+    establishments: r.nombre_etablissements_ouverts ?? null,
   };
 }
 
@@ -103,18 +133,16 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     return { ok: false, error: "Choisis un secteur ou saisis un mot-clé.", status: 400 };
   }
 
-  // Scout : petites PME seulement (1 à 19 salariés), là où c'est le patron qui décroche.
-  // Tranches SIRENE : 01 = 1-2, 02 = 3-5, 03 = 6-9, 11 = 10-19 (la suivante, 12, commence à 20).
-  const SMALL = ["01", "02", "03", "11"];
+  // Tailles choisies dans les réglages (toutes par défaut). Pas de plafond : le score met devant les
+  // structures qui peuvent payer, les petites sont gardées et étiquetées « offre agent seul ».
   let codes: string[] = SIZES.filter((s) => sizes.includes(s.key)).flatMap((s) => s.codes);
   if (!codes.length) codes = SIZES.flatMap((s) => s.codes);
-  if (p.established) codes = codes.filter((c) => SMALL.includes(c)).length ? codes.filter((c) => SMALL.includes(c)) : SMALL;
   const params = new URLSearchParams({
     etat_administratif: "A",
     per_page: "25",
     page: String(page),
     minimal: "true",
-    include: "siege,dirigeants,finances,matching_etablissements",
+    include: "siege,dirigeants,finances,matching_etablissements,complements",
     tranche_effectif_salarie: codes.join(","),
   });
   if (hasCp) params.set("code_postal", postalCode);
