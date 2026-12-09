@@ -5,7 +5,7 @@ import type { Company } from "@/lib/agent/types";
 import type { Prospect } from "@/types/database";
 import { blocklistOf, isBlocked } from "@/lib/core/dnc";
 import { managerMissing } from "@/lib/core/manager";
-import { isReady } from "@/lib/core/reach";
+import { isMobile, isReady } from "@/lib/core/reach";
 import { scoreProspect, weightsOf, type ScoreResult } from "@/lib/core/score";
 import { isTestTime, lastTests, testHook } from "@/lib/core/test-call";
 
@@ -81,8 +81,8 @@ export function callQueue(data: AppData): Prospect[] {
     })
     // Le samedi : seulement les prospects ouverts ce jour-là (et les rappels que tu as fixés à aujourd'hui)
     .filter((p) => !isSaturday(today) || openOnSaturday(p) === true || (p.next_call_at && toYMD(p.next_call_at) === today))
-    // d'abord ceux où on peut joindre le gérant en direct, puis le score de priorité
-    .sort((a, b) => directRank(a) - directRank(b) || score.get(b.id)! - score.get(a.id)! || byPriority(a, b));
+    // d'abord les portables (06/07 = le gérant en direct), puis contact direct connu, puis le score de priorité
+    .sort((a, b) => Number(isMobile(b.phone)) - Number(isMobile(a.phone)) || directRank(a) - directRank(b) || score.get(b.id)! - score.get(a.id)! || byPriority(a, b));
 }
 
 /** 0 : contact direct du gérant, 1 : pas encore cherché, 2 : standard seulement. */

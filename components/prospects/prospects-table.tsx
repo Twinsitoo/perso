@@ -14,7 +14,7 @@ import { PRIORITIES, stageColor } from "@/lib/constants";
 import { exportProspectsCSV, parseProspectsCSV } from "@/lib/csv";
 import { formatDate, formatEUR, todayYMD } from "@/lib/format";
 import { importProspects, setAsideDead } from "@/lib/store";
-import { REACH_FILTERS, isDead, reachOf, reachScore, type ReachFilter } from "@/lib/core/reach";
+import { REACH_FILTERS, isDead, isMobile, reachOf, reachScore, type ReachFilter } from "@/lib/core/reach";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -73,7 +73,8 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
   // par défaut : seulement les fiches appelables (un numéro ET le nom du gérant)
   const [reach, setReach] = useState<ReachFilter>("ready");
   const [confirmDead, setConfirmDead] = useState(false);
-  const [sort, setSort] = useState<SortState>({ key: "created_at", dir: "desc" });
+  // par défaut : les portables (06/07) en premier, puis les fiches les plus complètes
+  const [sort, setSort] = useState<SortState>({ key: "reach", dir: "desc" });
   const [importing, startImport] = useTransition();
   const fileRef = useRef<HTMLInputElement>(null);
   const today = todayYMD();
@@ -498,7 +499,13 @@ function ReachChips({ prospect }: { prospect: Prospect }) {
   );
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {chip(r.phone, "Tél", true)}
+      {isMobile(prospect.phone) ? (
+        <span className="rounded bg-emerald-500 px-1.5 py-0.5 text-[10px] font-bold text-white" title="Portable : le gérant en direct">
+          06
+        </span>
+      ) : (
+        chip(r.phone, "Tél", true)
+      )}
       {chip(r.manager, "Gérant", true)}
       {chip(r.email, "Email", false)}
       {chip(r.linkedin, "LinkedIn", false)}

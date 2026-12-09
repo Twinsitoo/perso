@@ -17,6 +17,12 @@ export function reachOf(p: Prospect): Reach {
   };
 }
 
+/** Portable (06 / 07, ou +33 6 / +33 7) : en général le gérant en direct, pas le standard. */
+export function isMobile(phone: string | null | undefined): boolean {
+  const d = (phone ?? "").replace(/\D/g, "").replace(/^0033/, "33").replace(/^33/, "0");
+  return /^0[67]\d{8}$/.test(d);
+}
+
 /** Appelable : un numéro ET le nom du gérant. */
 export function isReady(p: Prospect) {
   const r = reachOf(p);
@@ -28,19 +34,20 @@ export function isDead(p: Prospect) {
   return !isReady(p);
 }
 
-/** 0 à 4 : sert au tri (les plus complètes d'abord). */
+/** Sert au tri : les portables (06/07) d'abord, puis les fiches les plus complètes. */
 export function reachScore(p: Prospect) {
   const r = reachOf(p);
-  return (r.phone ? 2 : 0) + (r.manager ? 1 : 0) + (r.email ? 0.5 : 0) + (r.linkedin ? 0.5 : 0);
+  return (isMobile(p.phone) ? 10 : 0) + (r.phone ? 2 : 0) + (r.manager ? 1 : 0) + (r.email ? 0.5 : 0) + (r.linkedin ? 0.5 : 0);
 }
 
 export const DEAD_PHONE_REASON = "Pas de téléphone";
 export const DEAD_MANAGER_REASON = "Pas de nom du gérant";
 
-export type ReachFilter = "ready" | "email" | "no_email" | "linkedin" | "no_phone" | "no_manager" | "dead" | "all";
+export type ReachFilter = "ready" | "mobile" | "email" | "no_email" | "linkedin" | "no_phone" | "no_manager" | "dead" | "all";
 
 export const REACH_FILTERS: { key: ReachFilter; label: string; test: (p: Prospect) => boolean }[] = [
   { key: "ready", label: "Appelables (tél + gérant)", test: isReady },
+  { key: "mobile", label: "Portables 06 / 07", test: (p) => isMobile(p.phone) },
   { key: "email", label: "Appelables avec email", test: (p) => isReady(p) && reachOf(p).email },
   { key: "no_email", label: "Appelables sans email", test: (p) => isReady(p) && !reachOf(p).email },
   { key: "linkedin", label: "Avec LinkedIn du gérant", test: (p) => reachOf(p).linkedin },
