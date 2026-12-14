@@ -21,6 +21,7 @@ export const SCRIPT_KEYS: { key: TargetSector | "autre"; label: string }[] = [
   { key: "restaurant", label: "Restaurant" },
   { key: "btp", label: "BTP" },
   { key: "interim", label: "Intérim" },
+  { key: "auto", label: "Garage" },
   { key: "autre", label: "Autres secteurs" },
 ];
 
@@ -44,6 +45,15 @@ ${CLOSE}`,
 On automatise pour les entreprises du bâtiment tout ce qui prend du temps au bureau : relance des devis, facturation, suivi fournisseurs, prise d'appels quand vous êtes sur chantier.
 
 Aujourd'hui, les devis envoyés qui ne répondent pas, quelqu'un les relance systématiquement ?
+
+${CLOSE}`,
+  auto: `${OPEN}
+
+On installe pour les garages et carrosseries un système qui répond au téléphone quand vous êtes à l'atelier, prend les rendez-vous, relance les devis et les entretiens, prépare les dossiers d'assurance et suit les factures.
+
+[Si test raté :] J'ai appelé [jour] à [heure], personne n'a pu décrocher. Les clients qui appellent pendant que vous êtes sous une voiture, ils rappellent ou ils vont ailleurs ?
+
+Aujourd'hui, les dossiers d'assurance et les devis non validés, c'est vous qui les gérez le soir ?
 
 ${CLOSE}`,
   interim: `${OPEN}
@@ -94,6 +104,7 @@ export function scriptsOf(settings: Settings): Record<TargetSector | "autre", st
     restaurant: s.restaurant?.trim() || DEFAULT_SCRIPTS.restaurant,
     btp: s.btp?.trim() || DEFAULT_SCRIPTS.btp,
     interim: s.interim?.trim() || DEFAULT_SCRIPTS.interim,
+    auto: s.auto?.trim() || DEFAULT_SCRIPTS.auto,
     autre: s.autre?.trim() || DEFAULT_SCRIPTS.autre,
   };
 }

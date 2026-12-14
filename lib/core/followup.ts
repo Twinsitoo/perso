@@ -24,6 +24,7 @@ const PROBLEM: Record<TargetSector | "autre", string> = {
   dentaire: "les appels manqués pendant les soins et les rendez-vous non honorés",
   restaurant: "les réservations perdues au téléphone pendant le service",
   btp: "le temps perdu au bureau sur la relance des devis et la paperasse",
+  auto: "les appels de clients pendant que vous êtes à l'atelier, les dossiers d'assurance et les devis qui ne sont jamais relancés",
   interim: "les commandes clients qui arrivent le soir, les relevés d'heures à courir après et la facturation de chaque semaine",
   autre: "les appels manqués et les tâches répétitives qui prennent du temps",
 };
@@ -32,6 +33,7 @@ const WHAT: Record<TargetSector | "autre", string> = {
   dentaire: "un assistant IA qui répond à tous les appels du cabinet, prend les rendez-vous et relance les patients",
   restaurant: "un système IA qui prend les réservations au téléphone pendant le service et gère les avis Google",
   btp: "des automatisations qui relancent les devis, préparent la facturation et prennent les appels quand vous êtes sur chantier",
+  auto: "un système qui répond au téléphone, prend les rendez-vous atelier, relance les devis et les entretiens, prépare les dossiers d'assurance et suit les factures",
   interim: "un service administratif automatisé qui prend les commandes, répond aux candidats, cale les entretiens, prépare les contrats, relance les relevés d'heures et facture chaque semaine",
   autre: "des assistants IA qui prennent les appels et font le travail répétitif à la place de l'équipe",
 };

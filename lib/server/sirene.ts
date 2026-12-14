@@ -114,6 +114,10 @@ export const MIN_YEARS = 3;
 const INTERIM_NETWORKS =
   /adecco|randstad|manpower|synergie|\bcrit\b|proman|start people|ad[ée]quat|samsic|partnaire|supplay|temporis|leader int|actual|gojob|robert half|kliff|interim nation|domino|nextep|staffmatch/i;
 
+/** Garages : centres des grandes enseignes et franchises (le décideur n'est pas sur place). */
+const AUTO_NETWORKS =
+  /speedy|norauto|midas|feu vert|carglass|euromaster|first stop|vulco|france pare|mondial pare|carter.?cash|dekra|autobacs|roady|point s\b|profil plus|euro ?repar|bosch car/i;
+
 function yearsAgo(n: number) {
   const d = new Date();
   d.setUTCFullYear(d.getUTCFullYear() - n);
@@ -150,7 +154,12 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
   });
   // Une agence d'intérim déclare ses intérimaires dans son effectif (souvent 250+) : pas de filtre de taille,
   // le score les juge sur le chiffre d'affaires.
-  if (sector?.key !== "interim") params.set("tranche_effectif_salarie", codes.join(","));
+  if (sector?.key === "auto") {
+    // Garages : 6 salariés et plus, PME qui font 1 M€ de CA et plus (les centres des grandes enseignes sont écartés plus bas).
+    params.set("tranche_effectif_salarie", "03,11,12,21");
+    params.set("categorie_entreprise", "PME");
+    params.set("ca_min", "1000000");
+  } else if (sector?.key !== "interim") params.set("tranche_effectif_salarie", codes.join(","));
   else {
     // Intérim : seulement les PME (les filiales des grands réseaux sont classées ETI / GE) qui font 1,5 M€ de CA et plus.
     params.set("categorie_entreprise", "PME");
@@ -190,7 +199,7 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     }
     const c = toCompany(r, hasCp || !hasDep ? "" : departement, hasCp ? postalCode : "");
     if (!c) continue;
-    if (sector?.key === "interim" && INTERIM_NETWORKS.test(r.nom_complet)) {
+    if ((sector?.key === "interim" && INTERIM_NETWORKS.test(r.nom_complet)) || (sector?.key === "auto" && AUTO_NETWORKS.test(r.nom_complet))) {
       excluded++;
       continue;
     }

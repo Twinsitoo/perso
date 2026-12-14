@@ -6,7 +6,7 @@
 
 TwinIA vend des **infrastructures IA en abonnement** (2 000 à 6 000 €/mois selon la taille) et des **agents IA seuls** (à partir d'environ 500 €).
 Rony décroche des **rendez-vous par téléphone**. Les RDV se font ensuite en Google Meet avec une équipe partenaire, qui s'occupe de la démo et de la preuve sociale.
-Secteurs prospectés : BTP, cabinets et centres dentaires, restaurants, **agences d'intérim** (clé `interim`, NAF 78.20Z). Pour l'intérim, Scout cherche dans toute la France les PME de 1,5 M€ de CA et plus (`categorie_entreprise=PME`, `ca_min`), sans filtre d'effectif (il compte les intérimaires), et écarte les franchises des grands réseaux (`INTERIM_NETWORKS` dans `lib/server/sirene.ts`). Le score juge l'intérim sur le CA.
+Secteurs prospectés : BTP, cabinets et centres dentaires, restaurants, **garages & carrosseries**, **agences d'intérim** (clé `interim`, NAF 78.20Z). Pour l'intérim, Scout cherche dans toute la France les PME de 1,5 M€ de CA et plus (`categorie_entreprise=PME`, `ca_min`), sans filtre d'effectif (il compte les intérimaires), et écarte les franchises des grands réseaux (`INTERIM_NETWORKS` dans `lib/server/sirene.ts`). Le score juge l'intérim sur le CA. **Garages & carrosseries** (clé `auto`, NAF 45.20A) : PME de 6 salariés et plus et 1 M€ de CA et plus, centres des grandes enseignes écartés (`AUTO_NETWORKS`).
 
 Objectif de l'app : passer de « j'ai une liste de numéros » à « j'ai X RDV qualifiés par semaine », avec le moins de friction possible pendant les sessions d'appels.
 

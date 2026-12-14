@@ -21,6 +21,8 @@ export const SECTORS: Sector[] = [
   { key: "immobilier", label: "Agences immobilières", naf: ["68.31Z", "68.32A"] },
   { key: "restaurant", label: "Restaurants & cafés", naf: ["56.10A", "56.10C", "56.30Z"] },
   { key: "hotel", label: "Hôtels & hébergement", naf: ["55.10Z", "55.20Z"] },
+  // Avant « garage » : le code 45.20A doit afficher « Garages & carrosseries ».
+  { key: "auto", label: "Garages & carrosseries", naf: ["45.20A"] },
   { key: "garage", label: "Garages & concessions auto", naf: ["45.11Z", "45.20A"] },
   { key: "transport", label: "Transport & logistique", naf: ["49.41A", "49.41B", "52.10B", "52.29A", "53.20Z"] },
   { key: "dentaire", label: "Cabinets dentaires", naf: ["86.23Z"] },
@@ -75,8 +77,8 @@ export function sectorLabelForNaf(naf: string | null | undefined) {
   return s?.label ?? null;
 }
 
-/** Les secteurs prospectés par TwinIA : BTP, dentaire, restaurant, intérim. Scout et l'import ne cherchent que ceux-là. */
-export const PROSPECT_SECTOR_KEYS = ["btp", "dentaire", "restaurant", "interim"];
+/** Les secteurs prospectés par TwinIA. Scout et l'import ne cherchent que ceux-là. */
+export const PROSPECT_SECTOR_KEYS = ["btp", "dentaire", "restaurant", "interim", "auto"];
 export const PROSPECT_SECTORS = SECTORS.filter((s) => PROSPECT_SECTOR_KEYS.includes(s.key));
 
 /** Secteurs cochés dans les réglages, limités aux secteurs cibles (tous si aucun n'est coché). */
