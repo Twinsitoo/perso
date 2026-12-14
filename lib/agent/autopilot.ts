@@ -501,6 +501,7 @@ async function chainOnServer(key: AutoAgent): Promise<RunResult | null> {
   chaining.add(key);
   let last: RunResult | null = null;
   let lastWork: RunResult | null = null;
+  let empty = 0;
   try {
     for (let pass = 0; pass < MAX_PASSES; pass++) {
       const r = await runOnServer(key, true);
@@ -508,8 +509,9 @@ async function chainOnServer(key: AutoAgent): Promise<RunResult | null> {
       last = r;
       if (r.ran) lastWork = r;
       if (!r.ran || r.error) break;
-      // Scout qui ne trouve plus rien : inutile d'enchaîner les pages vides
-      if (key === "prospection" && r.created === 0) break;
+      // Scout qui ne trouve plus rien deux passages de suite : inutile d'enchaîner les pages vides
+      empty = key === "prospection" && r.created === 0 ? empty + 1 : 0;
+      if (empty >= 2) break;
     }
   } finally {
     chaining.delete(key);

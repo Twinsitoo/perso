@@ -15,6 +15,8 @@ type ApiEtablissement = {
   libelle_commune?: string | null;
   departement?: string | null;
   etat_administratif?: string | null;
+  /** Enseignes de l'établissement (le nom d'une franchise n'apparaît souvent que là). */
+  liste_enseignes?: string[] | null;
 };
 
 type ApiResult = {
@@ -118,9 +120,14 @@ const INTERIM_NETWORKS =
 const VO_NETWORKS =
   /renault|peugeot|citro[eë]n|toyota|volkswagen|\bvw\b|bmw|mercedes|audi|ford|nissan|\bkia\b|hyundai|dacia|opel|fiat|skoda|seat|cupra|volvo|mazda|honda|suzuki|tesla|jaguar|land rover|porsche|lexus|mitsubishi|jeep|\bds\b|\bmg\b|byd|stellantis|aramis|spoticar|autosphere|emil frey|jean lain|bymycar|general motors|ucar|leasys/i;
 
-/** Garages : centres des grandes enseignes et franchises (le décideur n'est pas sur place). */
+/** Garages : franchises et réseaux (le décideur n'est pas un garagiste indépendant). Testé sur le nom ET les enseignes. */
 const AUTO_NETWORKS =
-  /speedy|norauto|midas|feu vert|carglass|euromaster|first stop|vulco|france pare|mondial pare|carter.?cash|dekra|autobacs|roady|point s\b|profil plus|euro ?repar|bosch car/i;
+  /speedy|norauto|midas|feu ?vert|carglass|euromaster|first ?stop|vulco|pare.?brise|carter.?cash|dekra|autobacs|roady|point.?s\b|profil ?plus|euro ?repar|bosch ?car|\bad\b ?(expert|garage|carrosserie)?|motrio|top ?garage|garage ?plus|precisium|carr ?xpert|five ?star|axial|vitr[ée]a|sineo|speed ?wash|wash|clean|lavage|pneu|d[ée]pann|remorqu|trucks?\b|poids.?lourds|groupe\b|leclerc|carrefour|auchan|intermarch[ée]|roole|vroomly|idgarages|ma ?bonne ?auto/i;
+
+/** Nom + enseignes du siège et des établissements trouvés, pour repérer une franchise. */
+function enseignesOf(r: ApiResult) {
+  return [r.nom_complet, ...(r.siege?.liste_enseignes ?? []), ...(r.matching_etablissements ?? []).flatMap((e) => e.liste_enseignes ?? [])].join(" · ");
+}
 
 function yearsAgo(n: number) {
   const d = new Date();
@@ -165,10 +172,11 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     params.set("ca_min", "1500000");
     params.set("ca_max", "12000000");
   } else if (sector?.key === "auto") {
-    // Garages : 6 salariés et plus, PME qui font 1 M€ de CA et plus (les centres des grandes enseignes sont écartés plus bas).
-    params.set("tranche_effectif_salarie", "03,11,12,21");
+    // Garages indépendants : 6 à 49 salariés, CA de 0,8 à 6 M€ (au-delà : gros groupes). Franchises et spécialistes écartés plus bas.
+    params.set("tranche_effectif_salarie", "03,11,12");
     params.set("categorie_entreprise", "PME");
-    params.set("ca_min", "1000000");
+    params.set("ca_min", "800000");
+    params.set("ca_max", "6000000");
   } else if (sector?.key !== "interim") params.set("tranche_effectif_salarie", codes.join(","));
   else {
     // Intérim : seulement les PME (les filiales des grands réseaux sont classées ETI / GE) qui font 1,5 M€ de CA et plus.
@@ -209,7 +217,7 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     }
     const c = toCompany(r, hasCp || !hasDep ? "" : departement, hasCp ? postalCode : "");
     if (!c) continue;
-    if ((sector?.key === "interim" && INTERIM_NETWORKS.test(r.nom_complet)) || (sector?.key === "auto" && AUTO_NETWORKS.test(r.nom_complet)) || (sector?.key === "vo" && VO_NETWORKS.test(r.nom_complet))) {
+    if ((sector?.key === "interim" && INTERIM_NETWORKS.test(r.nom_complet)) || (sector?.key === "auto" && (AUTO_NETWORKS.test(enseignesOf(r)) || (r.nombre_etablissements_ouverts ?? 1) > 2)) || (sector?.key === "vo" && VO_NETWORKS.test(r.nom_complet))) {
       excluded++;
       continue;
     }
