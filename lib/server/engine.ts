@@ -539,6 +539,25 @@ async function ensureRows() {
   );
 }
 
+/**
+ * Après « Vider les prospects » : les compteurs du jour et les fiches déjà tentées repartent de zéro,
+ * pour que les agents se remettent au travail. Scout garde sa page dans le registre (il ne retrouve pas
+ * les mêmes entreprises) et Lynx garde la trace des envois FullEnrich (payants).
+ */
+export async function resetEngineCounters() {
+  await ensureRows();
+  const rows = await readStates();
+  await Promise.all(
+    rows.map((row) => {
+      const m = row.memory;
+      const memory = m
+        ? { ...m, day: todayYMD(), runs: 0, done: 0, feSent: 0, hints: [], tried: (m.tried ?? []).filter((t) => t.startsWith(FULLENRICH_TAG)) }
+        : null;
+      return writeState(row.agent, { memory, status: "idle", message: "Prêt : prospects vidés", next_at: null, locked_until: null });
+    }),
+  );
+}
+
 /** Note le passage de n8n (l'app sait alors qu'elle n'a pas à prendre le relais). */
 export async function markTrigger(trigger: string) {
   await upsert("app_state", [{ key: `trigger:${trigger}`, value: { at: new Date().toISOString() }, updated_at: new Date().toISOString() }], "key");

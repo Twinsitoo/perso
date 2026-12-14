@@ -752,6 +752,20 @@ export function recoverSyncBackup(): Result {
   }
 }
 
+/**
+ * Vide tous les prospects (et leurs historiques, brouillons et le plan du jour) sans toucher aux réglages :
+ * code d'accès, secteurs, scripts, liste « ne plus appeler »… restent. Côté base, la synchro met d'abord
+ * une copie des prospects supprimés dans la corbeille (app_state « corbeille:… »).
+ */
+export function clearProspects(): Result<number> {
+  let removed = 0;
+  update((d) => {
+    removed = d.prospects.length;
+    return { ...d, prospects: [], interactions: [], drafts: [], plan: null };
+  });
+  return { ok: true, value: removed, message: `${removed} prospect${removed > 1 ? "s" : ""} supprimé${removed > 1 ? "s" : ""}` };
+}
+
 export function resetAll(withDemo: boolean) {
   update(() => freshData(withDemo));
 }

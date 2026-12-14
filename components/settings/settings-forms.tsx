@@ -7,6 +7,7 @@ import {
   ArrowUp,
   Database,
   Download,
+  Eraser,
   HardDrive,
   Loader2,
   Plus,
@@ -34,6 +35,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { DEFAULT_SOURCES, DEFAULT_STAGES, STAGE_COLORS, stageColor } from "@/lib/constants";
 import {
   clearDemoData,
+  clearProspects,
   exportBackup,
   loadDemoData,
   resetAll,
@@ -49,6 +51,7 @@ import {
   saveStages,
 } from "@/lib/store";
 import { useSync } from "@/lib/sync";
+import { resetAgentCounters } from "@/lib/agent/autopilot";
 import { cn } from "@/lib/utils";
 import type { ScoringWeights, Settings, Stage } from "@/types/database";
 import { DEFAULT_WEIGHTS, WEIGHT_LABELS, weightsOf } from "@/lib/core/score";
@@ -458,6 +461,7 @@ export function BackupCard({ total }: { total: number }) {
   const { pending, run } = useAction();
   const fileRef = useRef<HTMLInputElement>(null);
   const [resetOpen, setResetOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
   const cloud = useSync().mode === "cloud";
   // recalculé quand le nombre de prospects change (après une récupération par exemple)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -502,11 +506,49 @@ export function BackupCard({ total }: { total: number }) {
             Récupérer {lost} prospect{lost > 1 ? "s" : ""} (copie de secours)
           </Button>
         )}
+        <Button variant="outline" className="hover:text-destructive" disabled={pending || total === 0} onClick={() => setClearOpen(true)}>
+          <Eraser />
+          Vider les prospects
+        </Button>
         <Button variant="ghost" className="hover:text-destructive" onClick={() => setResetOpen(true)}>
           <RotateCcw />
           Tout effacer
         </Button>
       </CardContent>
+
+      <Dialog open={clearOpen} onOpenChange={(o) => setClearOpen(o)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Vider les {total} prospects ?</DialogTitle>
+            <DialogDescription>
+              Tous les prospects, leur historique, les brouillons d&apos;emails et le plan du jour sont supprimés{cloud ? ", ici et dans ta base" : ""}. Tes
+              réglages restent : code d&apos;accès, secteurs, scripts, objectifs et liste « ne plus appeler ». Les compteurs des agents repartent à
+              zéro : Scout peut de nouveau chercher, sans retomber sur les mêmes entreprises. Télécharge une sauvegarde avant si tu veux pouvoir
+              revenir en arrière.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setClearOpen(false)}>
+              Annuler
+            </Button>
+            <Button
+              className="bg-destructive text-white hover:bg-destructive/90"
+              disabled={pending}
+              onClick={() => {
+                setClearOpen(false);
+                run(async () => {
+                  const res = clearProspects();
+                  const agentsOk = await resetAgentCounters();
+                  if (!agentsOk && res.ok) return { ...res, message: `${res.message}. Agents : compteurs non remis à zéro, réessaie plus tard.` };
+                  return res.ok ? { ...res, message: `${res.message}, agents prêts à repartir` } : res;
+                }, "Prospects vidés");
+              }}
+            >
+              Vider les prospects
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={resetOpen} onOpenChange={(o) => setResetOpen(o)}>
         <DialogContent className="sm:max-w-md">

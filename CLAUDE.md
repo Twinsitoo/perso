@@ -81,7 +81,8 @@ Tables : `call_log` (journal d'appels, ajout seul : un trigger refuse modificati
   - « Accroche : », « Activité : », « Idée d'automatisation : » ;
   - « Samedi : », « Contact direct : », « Standard : », « Email accueil : », « LinkedIn entreprise : ».
 - `linkedin_url` = profil LinkedIn du **gérant** (`linkedin.com/in/`). La page entreprise, si on l'avait, est déplacée dans la ligne « LinkedIn entreprise : ».
-- Les écritures serveur ne suppriment jamais de lignes. Les suppressions ne viennent que des diffs envoyés par le navigateur : « Tout effacer », « Restaurer », supprimer un prospect.
+- Les écritures serveur ne suppriment jamais de lignes. Les suppressions ne viennent que des diffs envoyés par le navigateur : « Tout effacer », « Vider les prospects », « Restaurer », supprimer un prospect.
+- « Vider les prospects » (Paramètres → Sauvegarde, `clearProspects` du store) supprime prospects, historiques, brouillons et plan, garde tous les réglages (code d'accès, secteurs, scripts, « ne plus appeler »), puis remet à zéro les compteurs des agents (`resetAgentCounters`, route `/api/engine/reset`). Scout garde sa page dans le registre.
 
 ## Agents
 

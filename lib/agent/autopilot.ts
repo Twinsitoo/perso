@@ -505,6 +505,19 @@ export async function runNow(key?: AutoAgent): Promise<RunResult[]> {
   return [];
 }
 
+/** Après « Vider les prospects » : compteurs du jour à zéro, ici et sur le serveur. Le journal est gardé. */
+export async function resetAgentCounters(): Promise<boolean> {
+  memory = { ...freshMemory(mem()), lynxTried: [], plumeTried: [] };
+  saveMemory();
+  if (!isCloud()) return true;
+  try {
+    const res = await fetch("/api/engine/reset", { method: "POST", headers: { "x-agent-code": code() } });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export function setAutopilot(on: boolean) {
   saveAgentSettings({ autopilot: on });
   if (!isCloud()) log("chef", on ? "Pilote automatique activé" : "Pilote automatique coupé", "info");
