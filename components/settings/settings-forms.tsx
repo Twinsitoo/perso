@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState, useTransition } from "react";
+import { ZONES, parseDeps, zoneLabel, zoneOf } from "@/lib/core/zones";
 import { toast } from "sonner";
 import {
   ArrowDown,
@@ -322,6 +323,8 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
   const [offer, setOffer] = useState(initial.offer);
   const [code, setCode] = useState(initial.access_code);
   const [sectors, setSectors] = useState<string[]>(initial.sectors);
+  const [deps, setDeps] = useState(parseDeps(initial.departement).join(", "));
+  const zone = zoneOf(parseDeps(deps));
   const [dailyLeads, setDailyLeads] = useState(String(initial.daily_leads));
   const [senderName, setSenderName] = useState(initial.sender_name);
   const [signature, setSignature] = useState(initial.signature);
@@ -330,7 +333,7 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
     <Card id="agent" className="scroll-mt-6">
       <CardHeader>
         <CardTitle>Équipe d&apos;agents IA</CardTitle>
-        <CardDescription>Secteurs (Scout cherche dans toute la France), rythme de prospection et identité des emails.</CardDescription>
+        <CardDescription>Zone et secteurs de Scout, rythme de prospection et identité des emails.</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -341,8 +344,8 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
               const leads = Math.round(Number(dailyLeads));
               if (!Number.isFinite(leads) || leads < 1 || leads > 25) return { ok: false, error: "Prospects par jour : entre 1 et 25." };
               return saveAgentSettings({
-                // Scout prospecte dans toute la France : on efface l'ancienne zone
-                departement: "",
+                // zone de Scout : liste de départements (vide = toute la France)
+                departement: parseDeps(deps).join(","),
                 postal_code: "",
                 offer: offer.trim() || DEFAULT_OFFER,
                 access_code: code.trim(),
@@ -354,6 +357,39 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
             }, "Réglages de l'agent enregistrés");
           }}
         >
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Zone de prospection</p>
+            <div className="flex flex-wrap gap-1.5">
+              {ZONES.map((z) => {
+                const on = zone?.key === z.key;
+                return (
+                  <button
+                    key={z.key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setDeps(z.deps.join(", "))}
+                    className={cn(
+                      "rounded-md border px-2 py-1 text-xs transition-colors",
+                      on ? "border-foreground/40 bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/60",
+                    )}
+                  >
+                    {z.label}
+                  </button>
+                );
+              })}
+            </div>
+            <Input
+              id="agent-deps"
+              aria-label="Départements"
+              placeholder="Départements, ex. 69, 01, 38 (vide = toute la France)"
+              value={deps}
+              onChange={(e) => setDeps(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Scout cherche : <span className="font-medium text-foreground">{zoneLabel(deps)}</span>
+              {zone || !parseDeps(deps).length ? "" : " (zone sur mesure)"}. Tu peux ajouter ou retirer des départements à la main.
+            </p>
+          </div>
           <div className="space-y-1.5">
             <p className="text-sm font-medium">Secteurs ciblés par le chef d&apos;équipe</p>
             <div className="flex flex-wrap gap-1.5">

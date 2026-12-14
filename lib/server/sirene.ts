@@ -1,3 +1,4 @@
+import { parseDeps } from "@/lib/core/zones";
 import { HEADCOUNT_LABELS, SIZES, sectorByKey, sectorLabelForNaf } from "@/lib/agent/sectors";
 import { aiEnabled } from "@/lib/agent/claude";
 import type { Company, SearchResponse } from "@/lib/agent/types";
@@ -64,10 +65,14 @@ function titleCase(s: string) {
   return s.toLowerCase().replace(/(^|[\s'-])(\p{L})/gu, (_, sep: string, c: string) => sep + c.toUpperCase());
 }
 
-function toCompany(r: ApiResult, departement: string, postalCode: string): Company | null {
+function toCompany(r: ApiResult, deps: string[], postalCode: string): Company | null {
   // Adresse : le siège s'il est dans la zone, sinon un établissement ouvert dans la zone.
   const inZone = (e?: ApiEtablissement) =>
-    Boolean(e && (!postalCode || e.code_postal === postalCode) && (!departement || e.code_postal?.startsWith(departement) || e.departement === departement));
+    Boolean(
+      e &&
+        (!postalCode || e.code_postal === postalCode) &&
+        (!deps.length || deps.some((d) => e.code_postal?.startsWith(d) || e.departement === d)),
+    );
   const site = inZone(r.siege)
     ? r.siege
     : r.matching_etablissements?.find((e) => e.etat_administratif === "A" && inZone(e));
@@ -138,7 +143,8 @@ export type SearchResult = { ok: true; body: SearchResponse } | { ok: false; err
 
 /** Recherche dans le registre officiel (utilisée par la page Recherche et par Scout côté serveur). */
 export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
-  const departement = (p.departement ?? "").trim().toUpperCase();
+  // un ou plusieurs départements (« 69,01,38,42 »)
+  const deps = parseDeps(p.departement);
   const postalCode = (p.code_postal ?? "").trim();
   const sector = sectorByKey(p.secteur ?? "");
   const keyword = (p.q ?? "").trim().slice(0, 80);
@@ -146,7 +152,7 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
   const page = Math.max(1, Math.min(40, Number(p.page) || 1));
 
   // Zone facultative : sans département ni code postal, on cherche dans toute la France.
-  const hasDep = /^(\d{2}|2A|2B|97\d)$/.test(departement);
+  const hasDep = deps.length > 0;
   const hasCp = /^\d{5}$/.test(postalCode);
   if (!sector && !keyword) {
     return { ok: false, error: "Choisis un secteur ou saisis un mot-clé.", status: 400 };
@@ -184,7 +190,7 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     params.set("ca_min", "1500000");
   }
   if (hasCp) params.set("code_postal", postalCode);
-  else if (hasDep) params.set("departement", departement);
+  else if (hasDep) params.set("departement", deps.join(","));
   if (sector?.naf) params.set("activite_principale", sector.naf.join(","));
   if (sector?.section) params.set("section_activite_principale", sector.section);
   if (keyword) params.set("q", keyword);
@@ -215,7 +221,7 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
       excluded++;
       continue;
     }
-    const c = toCompany(r, hasCp || !hasDep ? "" : departement, hasCp ? postalCode : "");
+    const c = toCompany(r, hasCp || !hasDep ? [] : deps, hasCp ? postalCode : "");
     if (!c) continue;
     if ((sector?.key === "interim" && INTERIM_NETWORKS.test(r.nom_complet)) || (sector?.key === "auto" && (AUTO_NETWORKS.test(enseignesOf(r)) || (r.nombre_etablissements_ouverts ?? 1) > 2)) || (sector?.key === "vo" && VO_NETWORKS.test(r.nom_complet))) {
       excluded++;

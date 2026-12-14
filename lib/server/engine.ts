@@ -2,6 +2,7 @@ import type { Prospect } from "@/types/database";
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, findManager, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
 import { agentAddedToday, callQueue, hoursMissing, directMissing, directNotFound, emailQueue, managerQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey, targetSectorKeys } from "@/lib/agent/sectors";
+import { parseDeps, zoneLabel } from "@/lib/core/zones";
 import type { AgentKey, Company } from "@/lib/agent/types";
 import {
   addCompaniesOp,
@@ -254,14 +255,18 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
       const target = force ? s.daily_leads : Math.max(1, s.daily_leads - added);
       const known = new Set(data.prospects.map((p) => p.siren).filter(Boolean));
       m.pages ??= {};
+      // une page par secteur ET par zone : changer de zone repart du début du registre
+      const deps = parseDeps(s.departement);
+      const pageKey = deps.length ? `${sector.key}@${deps.join(",")}` : sector.key;
       const best: Company[] = [];
       let pagesRead = 0;
       let exhausted = false;
       while (best.length < target && pagesRead < SCOUT_MAX_PAGES && Date.now() - started < SCOUT_BUDGET_MS) {
-        const page = m.pages[sector.key] ?? 1;
-        // toute la France, entreprises déjà installées avec un dirigeant identifié
+        const page = m.pages[pageKey] ?? 1;
+        // dans la zone choisie (toute la France par défaut), entreprises déjà installées avec un dirigeant identifié
         const search = await searchCompanies({
           secteur: sector.key,
+          departement: deps.join(","),
           established: true,
           tailles: s.sizes,
           page,
@@ -272,7 +277,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         }
         pagesRead++;
         const last = page >= search.body.total_pages;
-        m.pages[sector.key] = last ? 1 : page + 1; // fin du registre : on repartira du début
+        m.pages[pageKey] = last ? 1 : page + 1; // fin du registre : on repartira du début
         await saveMemory();
         // on n'analyse (et ne paie) que les entreprises qui ne sont pas déjà dans le CRM
         const companies = search.body.companies.filter((c) => !known.has(c.siren));
@@ -296,7 +301,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         const r = addCompaniesOp(d, kept);
         return { data: r.data, result: r };
       });
-      const tail = exhausted ? ` · tout le registre a été lu en ${sector.label}` : "";
+      const tail = exhausted ? ` · tout le registre a été lu en ${sector.label} (${zoneLabel(s.departement)})` : "";
       return {
         text: count
           ? `${plural(count, "prospect")} ajouté${count > 1 ? "s" : ""} (${sector.label}, ${plural(pagesRead, "page")} lue${pagesRead > 1 ? "s" : ""}) : ${kept

@@ -1,4 +1,5 @@
 import { SECTORS } from "@/lib/agent/sectors";
+import { zoneLabel } from "@/lib/core/zones";
 import {
   ACTION_AGENT,
   AUTO_ACTIONS,
@@ -493,7 +494,7 @@ export function buildSnapshot(data: AppData, queues: { to_call: number; to_email
   return {
     date: today,
     weekday: WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()],
-    zone: "toute la France",
+    zone: zoneLabel(agent.departement),
     offer: agent.offer,
     daily_leads: agent.daily_leads,
     sectors: SECTORS.filter((s) => sectorKeys.includes(s.key)).map((s) => ({

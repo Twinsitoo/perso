@@ -3,6 +3,7 @@
 import { draftFor, enrichProspects, postJSON, prospectAuto } from "@/lib/agent/client";
 import { callQueue, emailQueue, missingContacts } from "@/lib/agent/queues";
 import { SECTORS, targetSectorKeys } from "@/lib/agent/sectors";
+import { zoneLabel } from "@/lib/core/zones";
 import { ACTION_AGENT, AUTO_ACTIONS, type TaskAction, type TeamPlan, type TeamSnapshot, type TeamTask } from "@/lib/agent/types";
 import { addDaysYMD, monthKey, todayYMD, toYMD } from "@/lib/format";
 import { agentSettings, getData, runAgendaAgent, savePlan, updateTask, type AppData } from "@/lib/store";
@@ -24,7 +25,7 @@ export function buildSnapshot(data: AppData): TeamSnapshot {
   return {
     date: today,
     weekday: WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()],
-    zone: "toute la France",
+    zone: zoneLabel(agent.departement),
     offer: agent.offer,
     daily_leads: agent.daily_leads,
     sectors: SECTORS.filter((s) => sectorKeys.includes(s.key)).map((s) => ({

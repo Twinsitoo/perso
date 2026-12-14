@@ -102,7 +102,7 @@ export async function enrichProspects(prospects: Prospect[], agent: AgentSetting
 }
 
 /**
- * Agent Prospection en autonomie : cherche dans toute la France et le secteur donné,
+ * Agent Prospection en autonomie : cherche dans la zone choisie (toute la France par défaut) et le secteur donné,
  * fait noter les entreprises par l'IA et ajoute les meilleures au pipeline.
  */
 export async function prospectAuto(
@@ -114,6 +114,7 @@ export async function prospectAuto(
   const params = new URLSearchParams({
     secteur: s.key,
     established: "1",
+    departement: agent.departement,
     tailles: agent.sizes.join(","),
     page: String(page),
   });
