@@ -59,6 +59,7 @@ export const TEST_SLOTS: Record<TargetSector, Slot> = {
   restaurant: { label: "12 h 45 – 13 h 30 (ou 20 h)", windows: [[12 * 60 + 45, 13 * 60 + 30], [19 * 60 + 45, 20 * 60 + 30]] },
   dentaire: { label: "12 h 15 – 13 h 15", windows: [[12 * 60 + 15, 13 * 60 + 15]] },
   btp: { label: "en journée, 10 h – 12 h ou 14 h – 17 h", windows: [[10 * 60, 12 * 60], [14 * 60, 17 * 60]] },
+  vo: { label: "17 h – 19 h (visites après le travail)", windows: [[17 * 60, 19 * 60]] },
   auto: { label: "8 h – 9 h ou 17 h – 18 h 30 (dépôts et retours de voitures)", windows: [[8 * 60, 9 * 60], [17 * 60, 18 * 60 + 30]] },
   interim: { label: "12 h 15 – 13 h 30 ou après 18 h", windows: [[12 * 60 + 15, 13 * 60 + 30], [18 * 60, 19 * 60]] },
 };
@@ -92,6 +93,7 @@ const MISSED: Record<TargetSector, string> = {
   dentaire: "de patients qui veulent un rendez-vous",
   btp: "de demandes de devis",
   interim: "de commandes clients et de candidats",
+  vo: "d'acheteurs intéressés par une voiture",
   auto: "de clients qui veulent un rendez-vous ou des nouvelles de leur voiture",
 };
 

@@ -35,6 +35,7 @@ const RETRY_SLOTS: Record<TargetSector | "autre", string[]> = {
   restaurant: ["10:00", "15:30", "10:45", "16:30"],
   interim: ["08:15", "17:45", "11:15", "18:15"],
   auto: ["09:15", "13:45", "10:30", "17:45"],
+  vo: ["09:45", "14:30", "11:00", "16:00"],
   autre: ["08:30", "10:30", "16:30", "17:30"],
 };
 
@@ -43,6 +44,7 @@ export const CALL_ADVICE: Record<TargetSector | "autre", string> = {
   dentaire: "8 h – 9 h, 10 h – 11 h 30, 16 h – 18 h. Évite 12 h – 14 h.",
   restaurant: "10 h – 11 h 30 ou 15 h – 18 h. Jamais pendant le service (11 h 45 – 14 h 30, 19 h – 22 h).",
   interim: "8 h – 9 h, 11 h – 12 h ou 17 h 30 – 19 h. Évite le lundi matin (relevés d'heures, paie, commandes).",
+  vo: "9 h 30 – 11 h 30 ou 14 h – 16 h 30. Évite le midi, la fin de journée et le samedi (visites et essais).",
   auto: "9 h – 11 h, 13 h 30 – 14 h 30 ou 17 h 30 – 18 h 30. Évite 8 h – 9 h (dépôt des voitures) et le midi.",
   autre: "8 h – 9 h (le patron décroche souvent lui-même), 10 h – 11 h 30, 16 h – 18 h.",
 };
@@ -58,6 +60,7 @@ const GOOD_WINDOWS: Record<TargetSector | "autre", [number, number][]> = {
   dentaire: [[8 * 60, 9 * 60], [10 * 60, 11 * 60 + 30], [16 * 60, 18 * 60]],
   restaurant: [[10 * 60, 11 * 60 + 30], [15 * 60, 18 * 60]],
   interim: [[8 * 60, 9 * 60], [11 * 60, 12 * 60], [17 * 60 + 30, 19 * 60]],
+  vo: [[9 * 60 + 30, 11 * 60 + 30], [14 * 60, 16 * 60 + 30]],
   auto: [[9 * 60, 11 * 60], [13 * 60 + 30, 14 * 60 + 30], [17 * 60 + 30, 18 * 60 + 30]],
   autre: [[8 * 60, 9 * 60], [10 * 60, 11 * 60 + 30], [16 * 60, 18 * 60]],
 };

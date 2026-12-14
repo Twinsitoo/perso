@@ -108,6 +108,7 @@ export const PLACES_QUERIES: Record<string, string> = {
   restaurant: "restaurant",
   interim: "agence d'intérim",
   auto: "garage carrosserie",
+  vo: "vente voitures occasion",
 };
 
 type SearchPlace = Place & {

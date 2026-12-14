@@ -22,6 +22,7 @@ export const SCRIPT_KEYS: { key: TargetSector | "autre"; label: string }[] = [
   { key: "btp", label: "BTP" },
   { key: "interim", label: "Intérim" },
   { key: "auto", label: "Garage" },
+  { key: "vo", label: "Revendeur auto" },
   { key: "autre", label: "Autres secteurs" },
 ];
 
@@ -45,6 +46,15 @@ ${CLOSE}`,
 On automatise pour les entreprises du bâtiment tout ce qui prend du temps au bureau : relance des devis, facturation, suivi fournisseurs, prise d'appels quand vous êtes sur chantier.
 
 Aujourd'hui, les devis envoyés qui ne répondent pas, quelqu'un les relance systématiquement ?
+
+${CLOSE}`,
+  vo: `${OPEN}
+
+On installe pour les revendeurs automobiles un système qui répond en quelques minutes à chaque demande Leboncoin ou La Centrale, même le soir, cale les essais, relance les acheteurs qui ne sont pas venus et prépare la paperasse : reprise, financement, carte grise, facture.
+
+[Si test raté :] J'ai appelé [jour] à [heure], personne n'a pu décrocher. Un acheteur qui tombe sur la messagerie, il rappelle ou il va voir la voiture d'à côté ?
+
+Aujourd'hui, une demande qui arrive sur une annonce à 21h, elle est traitée quand ?
 
 ${CLOSE}`,
   auto: `${OPEN}
@@ -105,6 +115,7 @@ export function scriptsOf(settings: Settings): Record<TargetSector | "autre", st
     btp: s.btp?.trim() || DEFAULT_SCRIPTS.btp,
     interim: s.interim?.trim() || DEFAULT_SCRIPTS.interim,
     auto: s.auto?.trim() || DEFAULT_SCRIPTS.auto,
+    vo: s.vo?.trim() || DEFAULT_SCRIPTS.vo,
     autre: s.autre?.trim() || DEFAULT_SCRIPTS.autre,
   };
 }

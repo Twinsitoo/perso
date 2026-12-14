@@ -45,6 +45,7 @@ const SECTOR_TAG: Record<string, string> = {
   dentaire: "Dentaire",
   interim: "Intérim",
   auto: "Garage",
+  vo: "VO",
   sante: "Santé",
   hotel: "Hôtel",
   garage: "Garage",

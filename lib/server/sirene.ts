@@ -114,6 +114,10 @@ export const MIN_YEARS = 3;
 const INTERIM_NETWORKS =
   /adecco|randstad|manpower|synergie|\bcrit\b|proman|start people|ad[ée]quat|samsic|partnaire|supplay|temporis|leader int|actual|gojob|robert half|kliff|interim nation|domino|nextep|staffmatch/i;
 
+/** Revendeurs auto : concessions de marque et grands groupes (le décideur n'est pas sur place, les outils sont imposés). */
+const VO_NETWORKS =
+  /renault|peugeot|citro[eë]n|toyota|volkswagen|\bvw\b|bmw|mercedes|audi|ford|nissan|\bkia\b|hyundai|dacia|opel|fiat|skoda|seat|cupra|volvo|mazda|honda|suzuki|tesla|jaguar|land rover|porsche|lexus|mitsubishi|jeep|\bds\b|\bmg\b|byd|stellantis|aramis|spoticar|autosphere|emil frey|jean lain|bymycar|general motors|ucar|leasys/i;
+
 /** Garages : centres des grandes enseignes et franchises (le décideur n'est pas sur place). */
 const AUTO_NETWORKS =
   /speedy|norauto|midas|feu vert|carglass|euromaster|first stop|vulco|france pare|mondial pare|carter.?cash|dekra|autobacs|roady|point s\b|profil plus|euro ?repar|bosch car/i;
@@ -154,7 +158,13 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
   });
   // Une agence d'intérim déclare ses intérimaires dans son effectif (souvent 250+) : pas de filtre de taille,
   // le score les juge sur le chiffre d'affaires.
-  if (sector?.key === "auto") {
+  if (sector?.key === "vo") {
+    // Revendeurs VO : 3 à 19 salariés, CA de 1,5 à 12 M€ (au-delà, ce sont surtout des concessions de marque).
+    params.set("tranche_effectif_salarie", "02,03,11");
+    params.set("categorie_entreprise", "PME");
+    params.set("ca_min", "1500000");
+    params.set("ca_max", "12000000");
+  } else if (sector?.key === "auto") {
     // Garages : 6 salariés et plus, PME qui font 1 M€ de CA et plus (les centres des grandes enseignes sont écartés plus bas).
     params.set("tranche_effectif_salarie", "03,11,12,21");
     params.set("categorie_entreprise", "PME");
@@ -199,7 +209,7 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     }
     const c = toCompany(r, hasCp || !hasDep ? "" : departement, hasCp ? postalCode : "");
     if (!c) continue;
-    if ((sector?.key === "interim" && INTERIM_NETWORKS.test(r.nom_complet)) || (sector?.key === "auto" && AUTO_NETWORKS.test(r.nom_complet))) {
+    if ((sector?.key === "interim" && INTERIM_NETWORKS.test(r.nom_complet)) || (sector?.key === "auto" && AUTO_NETWORKS.test(r.nom_complet)) || (sector?.key === "vo" && VO_NETWORKS.test(r.nom_complet))) {
       excluded++;
       continue;
     }

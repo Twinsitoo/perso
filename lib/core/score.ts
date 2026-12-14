@@ -8,7 +8,7 @@ import type { Prospect, ScoringWeights, Settings } from "@/types/database";
  */
 
 /** Les secteurs prospectés. */
-export const TARGET_SECTORS = ["btp", "dentaire", "restaurant", "interim", "auto"] as const;
+export const TARGET_SECTORS = ["btp", "dentaire", "restaurant", "interim", "auto", "vo"] as const;
 export type TargetSector = (typeof TARGET_SECTORS)[number];
 
 export const DEFAULT_WEIGHTS: ScoringWeights = {
@@ -29,8 +29,8 @@ export const DEFAULT_WEIGHTS: ScoringWeights = {
 
 export const WEIGHT_LABELS: { key: keyof ScoringWeights; label: string; hint: string; malus?: boolean }[] = [
   { key: "base", label: "Point de départ", hint: "Score de toute fiche avant bonus et malus" },
-  { key: "size_big", label: "Grosse structure", hint: "BTP 15+ salariés · centre dentaire / cabinet de groupe · resto multi-sites ou 800+ avis · intérim 5 M€+ de CA · garage 2 M€+ ou 20+ salariés" },
-  { key: "size_mid", label: "Structure moyenne", hint: "BTP 6–14 salariés · cabinet 3+ salariés · resto 200+ avis ou 10+ salariés · intérim 2 M€+ de CA · garage 1 M€+ ou 6+ salariés" },
+  { key: "size_big", label: "Grosse structure", hint: "BTP 15+ salariés · centre dentaire / cabinet de groupe · resto multi-sites ou 800+ avis · intérim 5 M€+ de CA · garage 2 M€+ ou 20+ salariés · revendeur auto 5 M€+ ou 10+ salariés" },
+  { key: "size_mid", label: "Structure moyenne", hint: "BTP 6–14 salariés · cabinet 3+ salariés · resto 200+ avis ou 10+ salariés · intérim 2 M€+ de CA · garage 1 M€+ ou 6+ salariés · revendeur auto 2 M€+ ou 3+ salariés" },
   { key: "reviews", label: "Beaucoup d'avis Google", hint: "Plein bonus à 200 avis, moitié à 50" },
   { key: "multi_sites", label: "Plusieurs établissements", hint: "2 établissements ou plus" },
   { key: "decision_maker", label: "Décideur identifié", hint: "Nom du dirigeant connu" },
@@ -54,6 +54,7 @@ export function targetSectorOf(sector: string | null | undefined): TargetSector 
   if (key && (TARGET_SECTORS as readonly string[]).includes(key)) return key as TargetSector;
   const s = sector.toLowerCase();
   if (/int[ée]rim|travail temporaire/.test(s)) return "interim";
+  if (/occasion|revendeur|n[ée]goce auto|vente de v[ée]hicules|commerce de voitures/.test(s)) return "vo";
   if (/garage|carross|m[ée]canique auto|automobile/.test(s)) return "auto";
   if (/dentai|orthodont|stomato/.test(s)) return "dentaire";
   if (/restau|brasserie|pizz|traiteur|caf[ée]|bistro/.test(s)) return "restaurant";
@@ -61,7 +62,7 @@ export function targetSectorOf(sector: string | null | undefined): TargetSector 
   return null;
 }
 
-export const SECTOR_SHORT: Record<TargetSector, string> = { btp: "BTP", dentaire: "Dentaire", restaurant: "Restaurant", interim: "Intérim", auto: "Garage" };
+export const SECTOR_SHORT: Record<TargetSector, string> = { btp: "BTP", dentaire: "Dentaire", restaurant: "Restaurant", interim: "Intérim", auto: "Garage", vo: "Revendeur auto" };
 
 /** Nombre minimum de salariés d'une tranche « 10-19 salariés », null si inconnu. */
 export function minHeadcount(headcount: string | null | undefined): number | null {
@@ -101,6 +102,13 @@ function sizeOf(p: Prospect, sector: TargetSector | null): Size {
       if (ca !== null) return "small";
       if (staff === null) return "unknown";
       return staff >= 50 ? "mid" : "small";
+    }
+    case "vo": {
+      // Le CA d'un revendeur compte le prix des voitures vendues : seuils plus hauts que pour un garage.
+      const ca = p.revenue ?? 0;
+      if (ca >= 5_000_000 || (staff ?? 0) >= 10 || sites >= 2) return "big";
+      if (ca >= 2_000_000 || (staff ?? 0) >= 3) return "mid";
+      return staff === null && !p.revenue ? "unknown" : "small";
     }
     case "auto": {
       const ca = p.revenue ?? 0;
