@@ -377,6 +377,10 @@ async function tick() {
 /** Sans signe de n8n depuis ce délai, l'app ouverte déclenche elle-même le moteur. */
 const N8N_SILENCE_MS = 12 * 60_000;
 const cloudBusy = new Set<AutoAgent>();
+/** Agents lancés à la main qui enchaînent leurs passages sur le serveur (affichés « au travail » entre deux passages). */
+const chaining = new Set<AutoAgent>();
+/** Passages max d'affilée pour un agent lancé à la main (sécurité). */
+const MAX_PASSES = 30;
 
 function code() {
   return getData()?.settings.agent?.access_code ?? "";
@@ -404,8 +408,8 @@ function applyEngine(e: EngineSnapshot) {
     const w = e.workers[k];
     if (!w) continue;
     workers[k] = {
-      status: cloudBusy.has(k) ? "working" : w.status,
-      message: cloudBusy.has(k) && w.status !== "working" ? "Au travail…" : w.message,
+      status: cloudBusy.has(k) || chaining.has(k) ? "working" : w.status,
+      message: (cloudBusy.has(k) || chaining.has(k)) && w.status !== "working" ? "Au travail…" : w.message,
       lastRun: w.lastRun,
       nextAt: w.nextAt ? Date.parse(w.nextAt) : 0,
     };
@@ -414,7 +418,7 @@ function applyEngine(e: EngineSnapshot) {
   emit({ engine: "cloud", workers, log: e.log, n8nLastSeen: e.n8n_last_seen, n8nAlive });
 }
 
-export type RunResult = { agent: AutoAgent; ran: boolean; message: string; error?: boolean };
+export type RunResult = { agent: AutoAgent; ran: boolean; message: string; error?: boolean; created?: number };
 
 const inFlight = new Map<AutoAgent, Promise<RunResult | null>>();
 
@@ -447,7 +451,7 @@ async function callServer(key: AutoAgent, force: boolean): Promise<RunResult | n
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok) return { agent: key, ran: false, message: json.error ?? "Le serveur n'a pas répondu.", error: true };
-    return { agent: key, ran: Boolean(json.ran), message: json.message ?? "", error: json.status === "error" || json.status === "blocked" };
+    return { agent: key, ran: Boolean(json.ran), message: json.message ?? "", error: json.status === "error" || json.status === "blocked", created: typeof json.created === "number" ? json.created : undefined };
   } catch {
     return { agent: key, ran: false, message: "Serveur injoignable.", error: true };
   } finally {
@@ -467,7 +471,8 @@ async function cloudTick(enabled: boolean, owner: boolean) {
   // n8n s'en occupe : l'app se contente d'afficher
   if (snapshot.n8nAlive || !owner) return;
   for (const key of AUTO_AGENTS) {
-    if (!enabled && key !== "agenda") continue;
+    // Les agents IA ne travaillent que sur « Lancer maintenant » : seul Chrono (agenda, sans IA) passe tout seul
+    if (key !== "agenda" || chaining.has(key)) continue;
     const w = snapshot.workers[key];
     if (cloudBusy.has(key) || ["working", "off", "paused", "blocked"].includes(w.status)) continue;
     if (w.nextAt && Date.now() < w.nextAt) continue;
@@ -488,13 +493,51 @@ export function startAutopilot() {
   window.addEventListener("beforeunload", releaseLock);
 }
 
+/**
+ * Agent lancé à la main sur le serveur : il enchaîne ses passages tant qu'il a du travail
+ * (Scout jusqu'à son objectif du jour, Lynx jusqu'à la dernière fiche…), puis se met en veille.
+ */
+async function chainOnServer(key: AutoAgent): Promise<RunResult | null> {
+  chaining.add(key);
+  let last: RunResult | null = null;
+  let lastWork: RunResult | null = null;
+  try {
+    for (let pass = 0; pass < MAX_PASSES; pass++) {
+      const r = await runOnServer(key, true);
+      if (!r) break;
+      last = r;
+      if (r.ran) lastWork = r;
+      if (!r.ran || r.error) break;
+      // Scout qui ne trouve plus rien : inutile d'enchaîner les pages vides
+      if (key === "prospection" && r.created === 0) break;
+    }
+  } finally {
+    chaining.delete(key);
+    const e = await fetchEngine();
+    if (e) applyEngine(e);
+  }
+  if (!last) return null;
+  // Résumé : le dernier passage qui a travaillé dit ce qui a été fait, sinon pourquoi rien n'a été fait
+  return last.error || !lastWork ? last : lastWork;
+}
+
 /** Relance tout de suite un agent (ou tous), sans attendre son délai. En mode serveur, renvoie ce que chacun a fait. */
 export async function runNow(key?: AutoAgent): Promise<RunResult[]> {
-  // « Tout lancer » ne lance pas Scout : il ne cherche que sur son propre bouton
-  const keys = key ? [key] : AUTO_AGENTS.filter((k) => k !== "prospection");
+  // « Tout lancer » : Scout cherche d'abord, puis Lynx complète ses fiches, puis Plume écrit ; Atlas et Chrono en parallèle
+  const keys = key ? [key] : AUTO_AGENTS;
   if (isCloud()) {
     await flushNow(); // le serveur doit voir les derniers réglages (pilote activé, secteurs…)
-    const results = await Promise.all(keys.map((k) => runOnServer(k, true)));
+    const chain: AutoAgent[] = ["prospection", "coordonnees", "emails"];
+    const inChain = keys.filter((k) => chain.includes(k)).sort((a, b) => chain.indexOf(a) - chain.indexOf(b));
+    const others = keys.filter((k) => !chain.includes(k));
+    for (const k of inChain) {
+      chaining.add(k); // affichés « au travail » pendant qu'ils attendent leur tour
+      setWorker(k, { status: "working", message: "En file : démarre après l'agent précédent" });
+    }
+    const parallel = Promise.all(others.map((k) => runOnServer(k, true)));
+    const results: (RunResult | null)[] = [];
+    for (const k of inChain) results.push(await chainOnServer(k));
+    results.push(...(await parallel));
     return results.filter((r): r is RunResult => r !== null);
   }
   for (const k of keys) requested.add(k);
