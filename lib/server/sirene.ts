@@ -110,6 +110,10 @@ export type SearchParams = {
 /** Ancienneté minimale d'une entreprise « déjà en place ». */
 export const MIN_YEARS = 3;
 
+/** Intérim : agences et franchises des grands réseaux (le décideur n'est pas dans l'agence). */
+const INTERIM_NETWORKS =
+  /adecco|randstad|manpower|synergie|\bcrit\b|proman|start people|ad[ée]quat|samsic|partnaire|supplay|temporis|leader int|actual|gojob|robert half|kliff|interim nation|domino|nextep|staffmatch/i;
+
 function yearsAgo(n: number) {
   const d = new Date();
   d.setUTCFullYear(d.getUTCFullYear() - n);
@@ -143,8 +147,15 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     page: String(page),
     minimal: "true",
     include: "siege,dirigeants,finances,matching_etablissements,complements",
-    tranche_effectif_salarie: codes.join(","),
   });
+  // Une agence d'intérim déclare ses intérimaires dans son effectif (souvent 250+) : pas de filtre de taille,
+  // le score les juge sur le chiffre d'affaires.
+  if (sector?.key !== "interim") params.set("tranche_effectif_salarie", codes.join(","));
+  else {
+    // Intérim : seulement les PME (les filiales des grands réseaux sont classées ETI / GE) qui font 1,5 M€ de CA et plus.
+    params.set("categorie_entreprise", "PME");
+    params.set("ca_min", "1500000");
+  }
   if (hasCp) params.set("code_postal", postalCode);
   else if (hasDep) params.set("departement", departement);
   if (sector?.naf) params.set("activite_principale", sector.naf.join(","));
@@ -179,6 +190,10 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     }
     const c = toCompany(r, hasCp || !hasDep ? "" : departement, hasCp ? postalCode : "");
     if (!c) continue;
+    if (sector?.key === "interim" && INTERIM_NETWORKS.test(r.nom_complet)) {
+      excluded++;
+      continue;
+    }
     // Entreprises déjà en place seulement : au moins MIN_YEARS d'existence et un dirigeant identifié à joindre.
     if (p.established && (!c.leader || !c.created_on || c.created_on > yearsAgo(MIN_YEARS))) {
       excluded++;

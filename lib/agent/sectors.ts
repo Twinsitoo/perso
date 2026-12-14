@@ -34,6 +34,8 @@ export const SECTORS: Sector[] = [
   { key: "formation", label: "Formation", naf: ["85.59A", "85.59B"] },
   { key: "nettoyage", label: "Nettoyage & services aux bâtiments", naf: ["81.21Z", "81.22Z"] },
   { key: "assurance", label: "Courtiers en assurance", naf: ["66.22Z"] },
+  // Avant « recrutement » : le code 78.20Z doit afficher « Agences d'intérim ».
+  { key: "interim", label: "Agences d'intérim", naf: ["78.20Z"] },
   { key: "recrutement", label: "Recrutement & intérim", naf: ["78.10Z", "78.20Z"] },
   { key: "beaute", label: "Coiffure & instituts de beauté", naf: ["96.02A", "96.02B"] },
   { key: "industrie", label: "Industrie (toute fabrication)", section: "C" },
@@ -73,11 +75,11 @@ export function sectorLabelForNaf(naf: string | null | undefined) {
   return s?.label ?? null;
 }
 
-/** Les 3 secteurs prospectés par TwinIA : BTP, dentaire, restaurant. Scout et l'import ne cherchent que ceux-là. */
-export const PROSPECT_SECTOR_KEYS = ["btp", "dentaire", "restaurant"];
+/** Les secteurs prospectés par TwinIA : BTP, dentaire, restaurant, intérim. Scout et l'import ne cherchent que ceux-là. */
+export const PROSPECT_SECTOR_KEYS = ["btp", "dentaire", "restaurant", "interim"];
 export const PROSPECT_SECTORS = SECTORS.filter((s) => PROSPECT_SECTOR_KEYS.includes(s.key));
 
-/** Secteurs cochés dans les réglages, limités aux 3 secteurs cibles (les 3 si aucun n'est coché). */
+/** Secteurs cochés dans les réglages, limités aux secteurs cibles (tous si aucun n'est coché). */
 export function targetSectorKeys(chosen: string[]): string[] {
   const keys = chosen.filter((k) => PROSPECT_SECTOR_KEYS.includes(k));
   return keys.length ? keys : PROSPECT_SECTOR_KEYS;

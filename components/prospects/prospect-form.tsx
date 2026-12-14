@@ -93,7 +93,7 @@ export function ProspectForm({ prospect, settings }: { prospect?: Prospect; sett
                 <Input id="job_title" name="job_title" defaultValue={p?.job_title ?? ""} placeholder="Gérant, CEO…" />
               </Field>
               <Field label="Secteur" name="sector" error={fe.sector}>
-                <Input id="sector" name="sector" defaultValue={p?.sector ?? ""} placeholder="BTP, Cabinet dentaire, Restaurant" />
+                <Input id="sector" name="sector" defaultValue={p?.sector ?? ""} placeholder="BTP, Cabinet dentaire, Restaurant, Agences d&apos;intérim" />
               </Field>
               <Field label="Ville" name="city" error={fe.city}>
                 <Input id="city" name="city" defaultValue={p?.city ?? ""} />

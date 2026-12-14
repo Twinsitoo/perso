@@ -20,6 +20,7 @@ export const SCRIPT_KEYS: { key: TargetSector | "autre"; label: string }[] = [
   { key: "dentaire", label: "Dentaire" },
   { key: "restaurant", label: "Restaurant" },
   { key: "btp", label: "BTP" },
+  { key: "interim", label: "Intérim" },
   { key: "autre", label: "Autres secteurs" },
 ];
 
@@ -43,6 +44,13 @@ ${CLOSE}`,
 On automatise pour les entreprises du bâtiment tout ce qui prend du temps au bureau : relance des devis, facturation, suivi fournisseurs, prise d'appels quand vous êtes sur chantier.
 
 Aujourd'hui, les devis envoyés qui ne répondent pas, quelqu'un les relance systématiquement ?
+
+${CLOSE}`,
+  interim: `${OPEN}
+
+On installe pour les agences d'intérim un service administratif automatisé : il prend les commandes clients même le soir, répond aux candidats, cale les entretiens, prépare les contrats dans les délais, relance les relevés d'heures et sort les factures de la semaine.
+
+Quand un client vous envoie une commande à 18h, combien de temps avant que vous lui proposiez quelqu'un ?
 
 ${CLOSE}`,
   autre: `${OPEN}
@@ -85,6 +93,7 @@ export function scriptsOf(settings: Settings): Record<TargetSector | "autre", st
     dentaire: s.dentaire?.trim() || DEFAULT_SCRIPTS.dentaire,
     restaurant: s.restaurant?.trim() || DEFAULT_SCRIPTS.restaurant,
     btp: s.btp?.trim() || DEFAULT_SCRIPTS.btp,
+    interim: s.interim?.trim() || DEFAULT_SCRIPTS.interim,
     autre: s.autre?.trim() || DEFAULT_SCRIPTS.autre,
   };
 }

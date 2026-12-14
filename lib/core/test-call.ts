@@ -59,6 +59,7 @@ export const TEST_SLOTS: Record<TargetSector, Slot> = {
   restaurant: { label: "12 h 45 – 13 h 30 (ou 20 h)", windows: [[12 * 60 + 45, 13 * 60 + 30], [19 * 60 + 45, 20 * 60 + 30]] },
   dentaire: { label: "12 h 15 – 13 h 15", windows: [[12 * 60 + 15, 13 * 60 + 15]] },
   btp: { label: "en journée, 10 h – 12 h ou 14 h – 17 h", windows: [[10 * 60, 12 * 60], [14 * 60, 17 * 60]] },
+  interim: { label: "12 h 15 – 13 h 30 ou après 18 h", windows: [[12 * 60 + 15, 13 * 60 + 30], [18 * 60, 19 * 60]] },
 };
 
 export function testSlotOf(p: Pick<Prospect, "sector">): Slot | null {
@@ -89,6 +90,7 @@ const MISSED: Record<TargetSector, string> = {
   restaurant: "de réservations",
   dentaire: "de patients qui veulent un rendez-vous",
   btp: "de demandes de devis",
+  interim: "de commandes clients et de candidats",
 };
 
 export function testHook(p: Pick<Prospect, "sector">, t: TestCall): string | null {

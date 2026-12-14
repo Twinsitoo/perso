@@ -115,7 +115,7 @@ export function PlacesImport({ settings, prospects }: { settings: Settings; pros
           </label>
           <label className="min-w-44 flex-1 space-y-1.5">
             <span className="text-[11px] font-medium text-muted-foreground">Mot-clé (facultatif)</span>
-            <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={sector === "btp" ? "plombier, maçonnerie…" : sector === "dentaire" ? "centre dentaire…" : "pizzeria, brasserie…"} />
+            <Input value={keyword} onChange={(e) => setKeyword(e.target.value)} placeholder={sector === "btp" ? "plombier, maçonnerie…" : sector === "dentaire" ? "centre dentaire…" : sector === "interim" ? "intérim BTP, intérim logistique…" : "pizzeria, brasserie…"} />
           </label>
           <Button type="submit" disabled={busy}>
             {busy ? <Loader2 className="animate-spin" /> : <Search />}

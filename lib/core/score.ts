@@ -7,8 +7,8 @@ import type { Prospect, ScoringWeights, Settings } from "@/types/database";
  * Les petites structures restent dans la liste, étiquetées « offre agent seul ».
  */
 
-/** Les 3 secteurs prospectés. */
-export const TARGET_SECTORS = ["btp", "dentaire", "restaurant"] as const;
+/** Les secteurs prospectés. */
+export const TARGET_SECTORS = ["btp", "dentaire", "restaurant", "interim"] as const;
 export type TargetSector = (typeof TARGET_SECTORS)[number];
 
 export const DEFAULT_WEIGHTS: ScoringWeights = {
@@ -29,8 +29,8 @@ export const DEFAULT_WEIGHTS: ScoringWeights = {
 
 export const WEIGHT_LABELS: { key: keyof ScoringWeights; label: string; hint: string; malus?: boolean }[] = [
   { key: "base", label: "Point de départ", hint: "Score de toute fiche avant bonus et malus" },
-  { key: "size_big", label: "Grosse structure", hint: "BTP 15+ salariés · centre dentaire / cabinet de groupe · resto multi-sites ou 800+ avis" },
-  { key: "size_mid", label: "Structure moyenne", hint: "BTP 6–14 salariés · cabinet 3+ salariés · resto 200+ avis ou 10+ salariés" },
+  { key: "size_big", label: "Grosse structure", hint: "BTP 15+ salariés · centre dentaire / cabinet de groupe · resto multi-sites ou 800+ avis · intérim 5 M€+ de CA" },
+  { key: "size_mid", label: "Structure moyenne", hint: "BTP 6–14 salariés · cabinet 3+ salariés · resto 200+ avis ou 10+ salariés · intérim 2 M€+ de CA" },
   { key: "reviews", label: "Beaucoup d'avis Google", hint: "Plein bonus à 200 avis, moitié à 50" },
   { key: "multi_sites", label: "Plusieurs établissements", hint: "2 établissements ou plus" },
   { key: "decision_maker", label: "Décideur identifié", hint: "Nom du dirigeant connu" },
@@ -53,13 +53,14 @@ export function targetSectorOf(sector: string | null | undefined): TargetSector 
   const key = SECTORS.find((s) => s.label === sector)?.key;
   if (key && (TARGET_SECTORS as readonly string[]).includes(key)) return key as TargetSector;
   const s = sector.toLowerCase();
+  if (/int[ée]rim|travail temporaire/.test(s)) return "interim";
   if (/dentai|orthodont|stomato/.test(s)) return "dentaire";
   if (/restau|brasserie|pizz|traiteur|caf[ée]|bistro/.test(s)) return "restaurant";
   if (/btp|b[âa]timent|ma[çc]on|plomb|[ée]lectric|couvr|charpent|menuis|peint|terrass|construct|r[ée]nov/.test(s)) return "btp";
   return null;
 }
 
-export const SECTOR_SHORT: Record<TargetSector, string> = { btp: "BTP", dentaire: "Dentaire", restaurant: "Restaurant" };
+export const SECTOR_SHORT: Record<TargetSector, string> = { btp: "BTP", dentaire: "Dentaire", restaurant: "Restaurant", interim: "Intérim" };
 
 /** Nombre minimum de salariés d'une tranche « 10-19 salariés », null si inconnu. */
 export function minHeadcount(headcount: string | null | undefined): number | null {
@@ -91,6 +92,15 @@ function sizeOf(p: Prospect, sector: TargetSector | null): Size {
       if (sites >= 2 || reviews >= 800) return "big";
       if (reviews >= 200 || (staff ?? 0) >= 10) return "mid";
       return staff === null && !p.google_reviews ? "unknown" : "small";
+    case "interim": {
+      // L'effectif d'une agence compte ses intérimaires : on juge sur le chiffre d'affaires (et le nombre d'agences).
+      const ca = p.revenue ?? null;
+      if ((ca ?? 0) >= 5_000_000 || sites >= 3) return "big";
+      if ((ca ?? 0) >= 2_000_000 || sites >= 2) return "mid";
+      if (ca !== null) return "small";
+      if (staff === null) return "unknown";
+      return staff >= 50 ? "mid" : "small";
+    }
     default:
       if (staff === null) return "unknown";
       return staff >= 20 ? "big" : staff >= 6 ? "mid" : "small";
