@@ -25,6 +25,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { SECTOR_SHORT, TARGET_SECTORS, targetSectorOf } from "@/lib/core/score";
 import { cn } from "@/lib/utils";
 import type { Prospect, Settings } from "@/types/database";
 import { PriorityBadge, StageBadge } from "./badges";
@@ -32,7 +33,17 @@ import { VerifyManagersButton } from "./verify-managers";
 
 const PAGE_SIZE = 50;
 
-type SortKey = "reach" | "company" | "city" | "stage" | "estimated_amount" | "priority" | "next_follow_up" | "created_at";
+/** Catégorie du prospect : un des secteurs ciblés (BTP, Garage…) ou « autre ». */
+function categoryOf(p: Prospect): string {
+  return targetSectorOf(p.sector) ?? "autre";
+}
+
+function categoryLabel(p: Prospect): string {
+  const k = targetSectorOf(p.sector);
+  return k ? SECTOR_SHORT[k] : p.sector || "—";
+}
+
+type SortKey = "reach" | "company" | "city" | "category" | "stage" | "estimated_amount" | "priority" | "next_follow_up" | "created_at";
 const PRIORITY_RANK = { haute: 0, moyenne: 1, basse: 2 } as const;
 type SortState = { key: SortKey; dir: "asc" | "desc" };
 
@@ -71,6 +82,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
   const [priority, setPriority] = useState("");
   const [source, setSource] = useState("");
   const [city, setCity] = useState("");
+  const [category, setCategory] = useState("");
   // par défaut : seulement les fiches appelables (un numéro ET le nom du gérant)
   const [reach, setReach] = useState<ReachFilter>("ready");
   const [confirmDead, setConfirmDead] = useState(false);
@@ -102,6 +114,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
       if (priority && p.priority !== priority) return false;
       if (source && p.source !== source) return false;
       if (city && p.city !== city) return false;
+      if (category && categoryOf(p) !== category) return false;
       if (!reachTest(p)) return false;
       if (!needle) return true;
       return [p.company, p.contact_name, p.email, p.city, p.sector, p.needs]
@@ -124,6 +137,10 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
           av = PRIORITY_RANK[a.priority];
           bv = PRIORITY_RANK[b.priority];
           break;
+        case "category":
+          av = categoryLabel(a).toLowerCase();
+          bv = categoryLabel(b).toLowerCase();
+          break;
         case "stage":
           av = stageIndex.get(a.stage) ?? 99;
           bv = stageIndex.get(b.stage) ?? 99;
@@ -144,7 +161,12 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
       if (av > bv) return 1 * dir;
       return 0;
     });
-  }, [prospects, dq, stage, priority, source, city, sort, stageIndex, lostKeys, reachTest]);
+  }, [prospects, dq, stage, priority, source, city, category, sort, stageIndex, lostKeys, reachTest]);
+  const categoryCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const p of prospects) if (!lostKeys.has(p.stage)) m.set(categoryOf(p), (m.get(categoryOf(p)) ?? 0) + 1);
+    return m;
+  }, [prospects, lostKeys]);
   const reachCounts = useMemo(() => {
     const open = prospects.filter((p) => !lostKeys.has(p.stage));
     return new Map(REACH_FILTERS.map((r) => [r.key, open.filter(r.test).length]));
@@ -152,14 +174,14 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
   const deadCount = useMemo(() => prospects.filter((p) => settings.stages.find((st) => st.key === p.stage)?.type === "open" && isDead(p)).length, [prospects, settings.stages]);
 
   // Pagination : 50 lignes à la fois ; on revient page 1 dès qu'un filtre ou le tri change
-  const sig = JSON.stringify([q, stage, priority, source, city, sort, reach]);
+  const sig = JSON.stringify([q, stage, priority, source, city, category, sort, reach]);
   const [pageState, setPageState] = useState({ sig, page: 0 });
   const pages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE));
   const page = pageState.sig === sig ? Math.min(pageState.page, pages - 1) : 0;
   const visible = rows.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
   const goTo = (n: number) => setPageState({ sig, page: Math.max(0, Math.min(pages - 1, n)) });
 
-  const hasFilters = q || stage || priority || source || city || reach !== "ready";
+  const hasFilters = q || stage || priority || source || city || category || reach !== "ready";
   const stageCounts = useMemo(() => {
     const m = new Map<string, number>();
     for (const p of prospects) m.set(p.stage, (m.get(p.stage) ?? 0) + 1);
@@ -306,6 +328,14 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
             </option>
           ))}
         </NativeSelect>
+        <NativeSelect value={category} onChange={(e) => setCategory(e.target.value)} className="sm:w-48" aria-label="Filtrer par catégorie">
+          <option value="">Toutes les catégories</option>
+          {[...TARGET_SECTORS, "autre"].map((k) => (
+            <option key={k} value={k}>
+              {k === "autre" ? "Autres" : SECTOR_SHORT[k as keyof typeof SECTOR_SHORT]} ({categoryCounts.get(k) ?? 0})
+            </option>
+          ))}
+        </NativeSelect>
         <NativeSelect value={priority} onChange={(e) => setPriority(e.target.value)} className="sm:w-40" aria-label="Filtrer par priorité">
           <option value="">Toutes priorités</option>
           {PRIORITIES.map((p) => (
@@ -339,6 +369,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
               setPriority("");
               setSource("");
               setCity("");
+              setCategory("");
               setReach("ready");
             }}
           >
@@ -359,6 +390,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
               <tr>
                 <SortHeader sort={sort} onSort={toggleSort} k="company" className="pl-5">Entreprise</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="reach">Joignable</SortHeader>
+                <SortHeader sort={sort} onSort={toggleSort} k="category">Catégorie</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="city">Ville</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="stage">Étape</SortHeader>
                 <SortHeader sort={sort} onSort={toggleSort} k="estimated_amount" className="text-right">Montant</SortHeader>
@@ -407,6 +439,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
                         </ContactIcon>
                       </div>
                     </td>
+                    <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">{categoryLabel(p)}</td>
                     <td className="px-3 py-3 whitespace-nowrap text-muted-foreground">{p.city ?? "—"}</td>
                     <td className="px-3 py-3">
                       <StageBadge stage={p.stage} stages={settings.stages} />
@@ -441,7 +474,7 @@ export function ProspectsTable({ prospects, settings }: { prospects: Prospect[];
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-3 py-16 text-center text-muted-foreground">
+                  <td colSpan={10} className="px-3 py-16 text-center text-muted-foreground">
                     {prospects.length === 0 ? (
                       <>
                         Aucun prospect pour l&apos;instant.{" "}
