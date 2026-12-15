@@ -509,6 +509,8 @@ async function chainOnServer(key: AutoAgent): Promise<RunResult | null> {
       last = r;
       if (r.ran) lastWork = r;
       if (!r.ran || r.error) break;
+      // Scout : une fournée par clic (sinon il enchaînerait des centaines de fiches)
+      if (key === "prospection" && (r.created ?? 0) > 0) break;
       // Scout qui ne trouve plus rien deux passages de suite : inutile d'enchaîner les pages vides
       empty = key === "prospection" && r.created === 0 ? empty + 1 : 0;
       if (empty >= 2) break;

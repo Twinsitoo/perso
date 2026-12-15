@@ -1,6 +1,6 @@
 import type { Prospect } from "@/types/database";
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, findManager, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
-import { agentAddedToday, callQueue, hoursMissing, directMissing, directNotFound, emailQueue, managerQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
+import { agentAddedToday, callQueue, hoursMissing, directMissing, directNotFound, emailQueue, managerQueue, missingContacts, prospectToCompany } from "@/lib/agent/queues";
 import { SECTORS, sectorByKey, sizesFocus, targetSectorKeys } from "@/lib/agent/sectors";
 import { parseDeps, zoneLabel } from "@/lib/core/zones";
 import type { AgentKey, Company } from "@/lib/agent/types";
@@ -159,11 +159,9 @@ function check(agent: EngineAgent, data: AppData, m: Memory, force = false): Che
     case "prospection": {
       // Scout ne cherche plus jamais tout seul (cron, n8n, app ouverte) : seulement à la demande
       if (!force) return { work: false, status: "idle", message: "Recherche manuelle : clique « Lancer maintenant » pour trouver de nouveaux prospects" };
-      const added = agentAddedToday(data);
-      if (added >= s.daily_leads) return { work: false, status: "idle", message: `Objectif du jour atteint (${added})` };
+      // Chaque clic = une fournée de « prospects par jour », même si l'objectif ou la réserve sont déjà atteints :
+      // c'est toi qui décides quand il en faut plus (l'app n'enchaîne qu'une fournée par clic).
       if (m.runs >= LIMITS.scoutRuns) return { work: false, status: "idle", message: "Assez de recherches pour aujourd'hui" };
-      const reserve = reserveCount(data);
-      if (reserve >= s.daily_leads * 2) return { work: false, status: "idle", message: `Réserve pleine (${reserve} à contacter)` };
       return { work: true };
     }
     case "coordonnees": {
