@@ -115,10 +115,10 @@ function describe(c: Company) {
 }
 
 /** Analyse par paquets de 5 envoyés en même temps : bien plus rapide, même coût. */
-export async function analyseCompanies(companies: Company[], offer: string): Promise<Analysis[]> {
+export async function analyseCompanies(companies: Company[], offer: string, focus?: string | null): Promise<Analysis[]> {
   const chunks: Company[][] = [];
   for (let i = 0; i < companies.length; i += 5) chunks.push(companies.slice(i, i + 5));
-  const results = await Promise.allSettled(chunks.map((c) => analyseChunk(c, offer)));
+  const results = await Promise.allSettled(chunks.map((c) => analyseChunk(c, offer, focus)));
   const ok = results.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
   if (!ok.length) {
     const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
@@ -127,7 +127,7 @@ export async function analyseCompanies(companies: Company[], offer: string): Pro
   return ok;
 }
 
-async function analyseChunk(companies: Company[], offer: string): Promise<Analysis[]> {
+async function analyseChunk(companies: Company[], offer: string, focus?: string | null): Promise<Analysis[]> {
   const message = await getClient()
     .beta.messages.stream({
       model: FAST_MODEL,
@@ -141,7 +141,7 @@ async function analyseChunk(companies: Company[], offer: string): Promise<Analys
           role: "user",
           content: `Voici l'offre de l'agence :
 <offre>${offer}</offre>
-
+${focus ? `\nAujourd'hui, Rony cible volontairement les entreprises de ${focus}. Ne baisse pas le score à cause de la petite taille : juge le potentiel dans cette tranche (activité, volume d'appels et de demandes clients, patron joignable, entreprise bien installée). La règle des franchises et des groupes reste la même.\n` : ""}
 Pour chaque entreprise ci-dessous, évalue son potentiel comme client de cette offre :
 - score : de 0 à 100 (taille suffisante pour payer, tâches répétitives probables dans ce métier, volume d'appels / de demandes clients, maturité probable).
   Les offres coûtent 2 000 à 6 000 €/mois : on cible les PME indépendantes qui peuvent payer (BTP de 15 salariés et plus, centres dentaires et cabinets de groupe, restaurants à plusieurs établissements ou à gros volume, agences d'intérim indépendantes de 2 M€ de CA et plus — leur effectif compte les intérimaires, juge-les sur le CA, garages et carrosseries indépendants de 6 à 49 salariés, de préférence au nom du patron (« Garage Martin », « Carrosserie Nadal »), jamais un centre franchisé ni un spécialiste pneus / pare-brise / dépannage, revendeurs indépendants de voitures d'occasion de 3 salariés et plus — pas les concessions de marque). Une très petite structure reste possible mais avec un score modéré (offre « agent seul » ~500 €). Score de 30 maximum pour une filiale ou un établissement d'un groupe national, une franchise ou une agence d'une grande enseigne (intérim : Adecco, Randstad, Manpower, Synergie, Crit, Proman, Start People, Adéquat, Samsic, Partnaire, Supplay, Temporis, Leader Intérim, Actual, Gojob… ; garages : Speedy, Norauto, Midas, Feu Vert, Carglass, Euromaster, France Pare-Brise… ; automobile : concessions de marque et groupes de distribution, Aramisauto, Spoticar…), une structure publique ou associative, ou une holding : le décideur n'est pas joignable.

@@ -1,4 +1,4 @@
-import { SECTORS } from "@/lib/agent/sectors";
+import { SECTORS, normalizeSizes } from "@/lib/agent/sectors";
 import { zoneLabel } from "@/lib/core/zones";
 import {
   ACTION_AGENT,
@@ -36,7 +36,8 @@ export const AGENT_SOURCE = "Agent IA";
 export const nowISO = () => new Date().toISOString();
 
 export function agentSettings(settings: Settings): AgentSettings {
-  return { ...DEFAULT_AGENT_SETTINGS, ...settings.agent };
+  const a = { ...DEFAULT_AGENT_SETTINGS, ...settings.agent };
+  return { ...a, sizes: normalizeSizes(a.sizes) };
 }
 
 function stageType(stages: Stage[], key: string) {

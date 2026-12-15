@@ -1,5 +1,5 @@
 import { parseDeps } from "@/lib/core/zones";
-import { HEADCOUNT_LABELS, SIZES, sectorByKey, sectorLabelForNaf } from "@/lib/agent/sectors";
+import { HEADCOUNT_LABELS, sectorByKey, sizeCodes, sizesFocus, sectorLabelForNaf } from "@/lib/agent/sectors";
 import { aiEnabled } from "@/lib/agent/claude";
 import type { Company, SearchResponse } from "@/lib/agent/types";
 
@@ -158,10 +158,10 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
     return { ok: false, error: "Choisis un secteur ou saisis un mot-clé.", status: 400 };
   }
 
-  // Tailles choisies dans les réglages (toutes par défaut). Pas de plafond : le score met devant les
-  // structures qui peuvent payer, les petites sont gardées et étiquetées « offre agent seul ».
-  let codes: string[] = SIZES.filter((s) => sizes.includes(s.key)).flatMap((s) => s.codes);
-  if (!codes.length) codes = SIZES.flatMap((s) => s.codes);
+  // Tranches choisies dans les réglages (toutes par défaut). Choisies à la main, elles priment sur
+  // les tailles par défaut des garages et revendeurs (dont le plancher de CA est alors abaissé).
+  const codes = sizeCodes(sizes);
+  const restricted = sizesFocus(sizes) !== null;
   const params = new URLSearchParams({
     etat_administratif: "A",
     per_page: "25",
@@ -173,15 +173,15 @@ export async function searchCompanies(p: SearchParams): Promise<SearchResult> {
   // le score les juge sur le chiffre d'affaires.
   if (sector?.key === "vo") {
     // Revendeurs VO : 3 à 19 salariés, CA de 1,5 à 12 M€ (au-delà, ce sont surtout des concessions de marque).
-    params.set("tranche_effectif_salarie", "02,03,11");
+    params.set("tranche_effectif_salarie", restricted ? codes.join(",") : "02,03,11");
     params.set("categorie_entreprise", "PME");
-    params.set("ca_min", "1500000");
+    params.set("ca_min", restricted ? "400000" : "1500000");
     params.set("ca_max", "12000000");
   } else if (sector?.key === "auto") {
     // Garages indépendants : 6 à 49 salariés, CA de 0,8 à 6 M€ (au-delà : gros groupes). Franchises et spécialistes écartés plus bas.
-    params.set("tranche_effectif_salarie", "03,11,12");
+    params.set("tranche_effectif_salarie", restricted ? codes.join(",") : "03,11,12");
     params.set("categorie_entreprise", "PME");
-    params.set("ca_min", "800000");
+    params.set("ca_min", restricted ? "250000" : "800000");
     params.set("ca_max", "6000000");
   } else if (sector?.key !== "interim") params.set("tranche_effectif_salarie", codes.join(","));
   else {

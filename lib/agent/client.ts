@@ -128,7 +128,7 @@ export async function prospectAuto(
 
   const { analyses } = await postJSON<{ analyses: { siren: string; score: number; reason: string; idea: string; hook: string }[] }>(
     "/api/agent/analyser",
-    { companies, offer: agent.offer },
+    { companies, offer: agent.offer, sizes: agent.sizes },
     agent.access_code,
   );
   const bySiren = new Map(analyses.map((a) => [a.siren, a]));

@@ -31,7 +31,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DEFAULT_OFFER } from "@/lib/agent/types";
-import { PROSPECT_SECTORS } from "@/lib/agent/sectors";
+import { PROSPECT_SECTORS, SIZES, normalizeSizes } from "@/lib/agent/sectors";
 import { NativeSelect } from "@/components/ui/native-select";
 import { DEFAULT_SOURCES, DEFAULT_STAGES, STAGE_COLORS, stageColor } from "@/lib/constants";
 import {
@@ -323,6 +323,7 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
   const [offer, setOffer] = useState(initial.offer);
   const [code, setCode] = useState(initial.access_code);
   const [sectors, setSectors] = useState<string[]>(initial.sectors);
+  const [sizes, setSizes] = useState<string[]>(initial.sizes);
   const [deps, setDeps] = useState(parseDeps(initial.departement).join(", "));
   const zone = zoneOf(parseDeps(deps));
   const [dailyLeads, setDailyLeads] = useState(String(initial.daily_leads));
@@ -350,6 +351,7 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
                 offer: offer.trim() || DEFAULT_OFFER,
                 access_code: code.trim(),
                 sectors,
+                sizes: normalizeSizes(sizes),
                 daily_leads: leads,
                 sender_name: senderName.trim(),
                 signature: signature.trim(),
@@ -388,6 +390,32 @@ export function AgentSettingsCard({ settings }: { settings: Settings }) {
             <p className="text-xs text-muted-foreground">
               Scout cherche : <span className="font-medium text-foreground">{zoneLabel(deps)}</span>
               {zone || !parseDeps(deps).length ? "" : " (zone sur mesure)"}. Tu peux ajouter ou retirer des départements à la main.
+            </p>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-sm font-medium">Taille des entreprises (salariés)</p>
+            <div className="flex flex-wrap gap-1.5">
+              {SIZES.map((sz) => {
+                const on = sizes.includes(sz.key);
+                return (
+                  <button
+                    key={sz.key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setSizes((cur) => (cur.includes(sz.key) ? cur.filter((k) => k !== sz.key) : [...cur, sz.key]))}
+                    className={cn(
+                      "rounded-md border px-2 py-1 text-xs transition-colors",
+                      on ? "border-foreground/40 bg-accent text-foreground" : "text-muted-foreground hover:bg-accent/60",
+                    )}
+                  >
+                    {sz.label}
+                  </button>
+                );
+              })}
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Aucune ou toutes cochées = toutes les tailles. Pour les garages et revendeurs, ton choix remplace leurs tailles par défaut. L&apos;intérim
+              n&apos;est pas filtré (son effectif compte les intérimaires).
             </p>
           </div>
           <div className="space-y-1.5">

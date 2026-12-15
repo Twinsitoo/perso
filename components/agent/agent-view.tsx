@@ -31,7 +31,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { LinkedinIcon } from "@/components/ui/linkedin-icon";
 import { PageHeader } from "@/components/layout/page-header";
 import { postJSON } from "@/lib/agent/client";
-import { PROSPECT_SECTORS, SECTORS, SIZES } from "@/lib/agent/sectors";
+import { PROSPECT_SECTORS, SECTORS, SIZES, normalizeSizes } from "@/lib/agent/sectors";
 import type { Company, SearchResponse } from "@/lib/agent/types";
 import { formatEUR } from "@/lib/format";
 import { addCompaniesAsProspects, agentSettings } from "@/lib/store";
@@ -64,8 +64,8 @@ export function AgentView({ settings, prospects }: { settings: Settings; prospec
   const agent = agentSettings(settings);
   const [saved] = useState(readSaved);
 
-  const [query, setQuery] = useState<Query>(
-    saved?.query ?? {
+  const [query, setQuery] = useState<Query>(() =>
+    saved?.query ? { ...saved.query, tailles: normalizeSizes(saved.query.tailles) } : {
       secteur: agent.sectors[0] ?? SECTORS[0].key,
       q: "",
       departement: "",

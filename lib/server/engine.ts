@@ -1,7 +1,7 @@
 import type { Prospect } from "@/types/database";
 import { aiEnabled, analyseCompanies, apiErrorMessage, draftEmails, enrichCompany, findManager, planDay, redactKeys, searchContacts, type Enrichment } from "@/lib/agent/claude";
 import { agentAddedToday, callQueue, hoursMissing, directMissing, directNotFound, emailQueue, managerQueue, missingContacts, prospectToCompany, reserveCount } from "@/lib/agent/queues";
-import { SECTORS, sectorByKey, targetSectorKeys } from "@/lib/agent/sectors";
+import { SECTORS, sectorByKey, sizesFocus, targetSectorKeys } from "@/lib/agent/sectors";
 import { parseDeps, zoneLabel } from "@/lib/core/zones";
 import type { AgentKey, Company } from "@/lib/agent/types";
 import {
@@ -255,9 +255,10 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
       const target = force ? s.daily_leads : Math.max(1, s.daily_leads - added);
       const known = new Set(data.prospects.map((p) => p.siren).filter(Boolean));
       m.pages ??= {};
-      // une page par secteur ET par zone : changer de zone repart du début du registre
+      // une page par secteur, zone et tailles : changer de zone ou de tailles repart du début du registre
       const deps = parseDeps(s.departement);
-      const pageKey = deps.length ? `${sector.key}@${deps.join(",")}` : sector.key;
+      const sizeTag = sizesFocus(s.sizes) ? `#${s.sizes.join(",")}` : "";
+      const pageKey = (deps.length ? `${sector.key}@${deps.join(",")}` : sector.key) + sizeTag;
       const best: Company[] = [];
       let pagesRead = 0;
       let exhausted = false;
@@ -282,7 +283,7 @@ async function perform(agent: EngineAgent, data: AppData, m: Memory, saveMemory:
         // on n'analyse (et ne paie) que les entreprises qui ne sont pas déjà dans le CRM
         const companies = search.body.companies.filter((c) => !known.has(c.siren));
         if (companies.length) {
-          const analyses = await analyseCompanies(companies, s.offer);
+          const analyses = await analyseCompanies(companies, s.offer, sizesFocus(s.sizes));
           const bySiren = new Map(analyses.map((a) => [a.siren, a]));
           const good = companies
             .map((c) => ({ ...c, ...(bySiren.get(c.siren) ?? {}) }))

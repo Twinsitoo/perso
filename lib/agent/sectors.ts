@@ -47,13 +47,39 @@ export const SECTORS: Sector[] = [
 ];
 
 /** Tranches d'effectif SIRENE regroupées en tailles lisibles. */
+/** Tranches d'effectif choisies pour Scout (codes INSEE de tranche d'effectif salarié). */
 export const SIZES = [
-  { key: "tpe", label: "1 à 9 salariés", codes: ["01", "02", "03"] },
-  { key: "petite", label: "10 à 49 salariés", codes: ["11", "12"] },
-  { key: "moyenne", label: "50 à 249 salariés", codes: ["21", "22", "31"] },
+  { key: "s1", label: "1 à 9 salariés", short: "1-9", codes: ["01", "02", "03"] },
+  { key: "s10", label: "10 à 19 salariés", short: "10-19", codes: ["11"] },
+  { key: "s20", label: "20 à 49 salariés", short: "20-49", codes: ["12"] },
+  { key: "s50", label: "50 à 99 salariés", short: "50-99", codes: ["21"] },
+  { key: "s100", label: "100 salariés et plus", short: "100+", codes: ["22", "31"] },
 ] as const;
 
 export type SizeKey = (typeof SIZES)[number]["key"];
+
+export const ALL_SIZE_KEYS: string[] = SIZES.map((s) => s.key);
+
+/** Anciennes tailles (tpe / petite / moyenne) converties en tranches ; vide = toutes. */
+export function normalizeSizes(keys: readonly string[] | null | undefined): string[] {
+  const legacy: Record<string, string[]> = { tpe: ["s1"], petite: ["s10", "s20"], moyenne: ["s50", "s100"] };
+  const out = new Set<string>();
+  for (const k of keys ?? []) for (const x of legacy[k] ?? [k]) if (ALL_SIZE_KEYS.includes(x)) out.add(x);
+  return out.size ? ALL_SIZE_KEYS.filter((k) => out.has(k)) : [...ALL_SIZE_KEYS];
+}
+
+/** Codes de tranche des tailles choisies. */
+export function sizeCodes(keys: readonly string[] | null | undefined): string[] {
+  const chosen = normalizeSizes(keys);
+  return SIZES.filter((s) => chosen.includes(s.key)).flatMap((s) => [...s.codes]);
+}
+
+/** « 1 à 9 salariés, 10 à 19 salariés » si l'utilisateur a restreint les tailles, sinon null. */
+export function sizesFocus(keys: readonly string[] | null | undefined): string | null {
+  const chosen = normalizeSizes(keys);
+  if (chosen.length === ALL_SIZE_KEYS.length) return null;
+  return SIZES.filter((s) => chosen.includes(s.key)).map((s) => s.label).join(", ");
+}
 
 export const HEADCOUNT_LABELS: Record<string, string> = {
   "00": "0 salarié",

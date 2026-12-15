@@ -67,7 +67,7 @@ export const DEFAULT_AGENT_SETTINGS: AgentSettings = {
   departement: "",
   postal_code: "",
   sectors: [],
-  sizes: ["tpe", "petite", "moyenne"],
+  sizes: ["s1", "s10", "s20", "s50", "s100"],
   offer: DEFAULT_OFFER,
   access_code: "",
   sender_name: "",
